@@ -47,6 +47,7 @@ public final class TestMain {
         testLogin();
         testCompletedLogin();
         testCards();
+        testLinks();
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
     }
@@ -271,5 +272,19 @@ public final class TestMain {
             failed = e.getMessage().startsWith("SSO login failed");
         }
         check(failed, "wrong password fails");
+    }
+
+    static void testLinks() {
+        List<Links.Link> l = Links.find("Esercizi su https://classroom.example.com/c/abc123. Poi www.esempio.it/scheda, fine");
+        equal(2, l.size(), "two links");
+        equal("https://classroom.example.com/c/abc123", l.get(0).url, "trailing full stop left out");
+        equal("https://classroom.example.com/c/abc123".length(), l.get(0).end - l.get(0).start, "link span");
+        equal("https://www.esempio.it/scheda", l.get(1).url, "www link gets https");
+        equal(0, Links.find("Studiare pag. 12-15, es. 3 e 4").size(), "no link in plain text");
+        equal(0, Links.find("Allegato: https://www.portaleargo.it/famiglia/api/x?id=1").size(), "Argo links stay plain");
+        equal(0, Links.find("vedi HTTPS://didattica.PortaleArgo.it/a").size(), "Argo hosts in any case");
+        equal("https://it.wikipedia.org/wiki/Prato_(Italia)", Links.find("(vedi https://it.wikipedia.org/wiki/Prato_(Italia))").get(0).url,
+                "closing bracket of the link kept, of the sentence dropped");
+        equal(0, Links.find(null).size(), "null text");
     }
 }

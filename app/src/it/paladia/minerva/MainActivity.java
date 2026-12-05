@@ -6,6 +6,10 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.method.LinkMovementMethod;
+import android.text.style.URLSpan;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -30,6 +34,7 @@ import java.util.concurrent.Executors;
 import it.paladia.minerva.core.Argo;
 import it.paladia.minerva.core.Cards;
 import it.paladia.minerva.core.Http;
+import it.paladia.minerva.core.Links;
 
 /**
  * Minerva: one dashboard per child (swipe or tap the name), pull down to refresh. No AI: it
@@ -72,6 +77,18 @@ public class MainActivity extends Activity {
         t.setTextSize(sp);
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    /** Makes the web links of a row tappable (#598); they open in the browser. Argo's own links stay plain (Links). */
+    private TextView linked(TextView t, String s) {
+        List<Links.Link> links = Links.find(s);
+        if (links.isEmpty()) return t;  // only rows with a link take the touches: swipes keep working elsewhere
+        SpannableString span = new SpannableString(s);
+        for (Links.Link l : links) span.setSpan(new URLSpan(l.url), l.start, l.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setText(span);
+        t.setLinkTextColor(color());
+        t.setMovementMethod(LinkMovementMethod.getInstance());
         return t;
     }
 
@@ -237,8 +254,8 @@ public class MainActivity extends Activity {
             if (!r.day.isEmpty()) head.append(r.day);
             if (!r.label.isEmpty()) head.append(head.length() > 0 ? " · " : "").append(r.label);
             if (head.length() > 0) row.addView(text(head.toString(), 13, r.alert ? 0xFFC62828 : 0xFF546E7A, true));
-            row.addView(text(r.main, 15, 0xFF263238, false));
-            if (!r.detail.isEmpty()) row.addView(text(r.detail, 13, 0xFF78909C, false));
+            row.addView(linked(text(r.main, 15, 0xFF263238, false), r.main));
+            if (!r.detail.isEmpty()) row.addView(linked(text(r.detail, 13, 0xFF78909C, false), r.detail));
             box.addView(row);
         }
         return box;
