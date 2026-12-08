@@ -47,6 +47,7 @@ public final class TestMain {
         testLogin();
         testCompletedLogin();
         testCards();
+        testColloqui();
         testLinks();
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
@@ -104,8 +105,24 @@ public final class TestMain {
         equal("Bianca Maria", p.displayName(), "display name");
     }
 
+    static void testColloqui() throws IOException {
+        Map<String, Object> data = Json.obj(Json.obj(Json.parse(fixture("ricevimenti.json"))), "data");
+        Cards.Card card = Cards.colloquiCard(data, LocalDate.of(2026, 10, 5));
+        equal(1, card.rows.size(), "colloqui rows");
+        Cards.Row r = card.rows.get(0);
+        equal("Anna Rossi", r.label, "colloqui teacher");
+        equal("Colloquio", r.main, "colloqui main");
+        equal("15:00-17:00 · Sede", r.detail, "colloqui detail");
+        equal(0, Cards.colloquiCard(data, LocalDate.of(2026, 10, 20)).rows.size(), "colloqui past dropped");
+        equal(0, Cards.colloquiCard(null, LocalDate.of(2026, 10, 5)).rows.size(), "colloqui null safe");
+        Map<String, Object> dash = Argo.unwrapDashboard(Json.parse(fixture("dashboard.json")));
+        List<Cards.Card> cards = Cards.build(dash, data, LocalDate.of(2026, 10, 5));
+        equal("Colloqui prenotati", cards.get(1).title, "colloqui card after Per domani");
+    }
+
     static void testReadOnly() {
-        equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard")), Argo.READ_ONLY_CALLS, "allowlist");
+        equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard",
+                "POST ricevimento/load")), Argo.READ_ONLY_CALLS, "allowlist");
         List<String> sent = new ArrayList<>();
         Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
             sent.add(u);

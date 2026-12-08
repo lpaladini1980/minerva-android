@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     static final class Data {
         static List<Argo.Profile> profiles = new ArrayList<>();
         static Map<String, Map<String, Object>> dashboards = new HashMap<>();
+        static Map<String, Map<String, Object>> ricevimenti = new HashMap<>();
         static long loadedAt;
         static int selected;
     }
@@ -178,10 +179,21 @@ public class MainActivity extends Activity {
                 List<Argo.Profile> profiles = argo.login();
                 profiles.sort(Comparator.comparing(Argo.Profile::displayName));
                 Map<String, Map<String, Object>> dashboards = new HashMap<>();
-                for (Argo.Profile p : profiles) dashboards.put(p.token, argo.dashboard(p));
+                Map<String, Map<String, Object>> ricevimenti = new HashMap<>();
+                for (Argo.Profile p : profiles) {
+                    Map<String, Object> dash = argo.dashboard(p);
+                    dashboards.put(p.token, dash);
+                    try {
+                        Object pk = dash.get("pk");
+                        ricevimenti.put(p.token, argo.ricevimenti(p, pk == null ? "" : pk.toString()));
+                    } catch (Exception ignored) {
+                        // the colloqui are a bonus: a failure here must not hide the register
+                    }
+                }
                 runOnUiThread(() -> {
                     Data.profiles = profiles;
                     Data.dashboards = dashboards;
+                    Data.ricevimenti = ricevimenti;
                     Data.loadedAt = System.currentTimeMillis();
                     if (Data.selected >= profiles.size()) Data.selected = 0;
                     loading = false;
@@ -219,7 +231,8 @@ public class MainActivity extends Activity {
         Argo.Profile p = Data.profiles.get(Data.selected);
         if (!loading) status.setText("Aggiornato alle " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN)
                 .format(new java.util.Date(Data.loadedAt)) + " · solo lettura");
-        for (Cards.Card card : Cards.build(Data.dashboards.get(p.token), LocalDate.now())) content.addView(cardView(card));
+        for (Cards.Card card : Cards.build(Data.dashboards.get(p.token), Data.ricevimenti.get(p.token), LocalDate.now()))
+            content.addView(cardView(card));
         scroll.scrollTo(0, 0);
     }
 

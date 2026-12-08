@@ -1,0 +1,43 @@
+{
+  "success": true,
+  "value": 0,
+  "data": {
+    "tipoAccesso": "F",
+    "disponibilita": {
+      "2026-10-14": [
+        {
+          "pk": "SLOT1",
+          "flgAttivo": "S",
+          "datDisponibilita": "2026-10-14",
+          "oraInizio": "15:00",
+          "oraFine": "17:00",
+          "desLuogoRicevimento": "Sede",
+          "numMax": 15,
+          "numPrenotazioni": 11,
+          "docente": {"pk": "D1", "desNome": "Anna", "desCognome": "Rossi"}
+        }
+      ]
+    },
+    "prenotazioni": [
+      {
+        "operazione": "I",
+        "datEvento": "2026-10-14",
+        "prenotazione": {
+          "pk": "PREN1",
+          "datPrenotazione": "2026-10-07",
+          "orarioPrenotazione": "11:54",
+          "numPrenotazione": 11,
+          "numMax": 15
+        },
+        "disponibilita": {
+          "pk": "SLOT1",
+          "datDisponibilita": "2026-10-14",
+          "ora_Inizio": "15:00",
+          "ora_Fine": "17:00",
+          "desLuogoRicevimento": "Sede"
+        },
+        "docente": {"pk": "D1", "desNome": "Anna", "desCognome": "Rossi"}
+      }
+    ]
+  }
+}
