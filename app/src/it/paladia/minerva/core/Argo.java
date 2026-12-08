@@ -38,7 +38,7 @@ public final class Argo {
     static final String SCOPES = "openid offline profile user.roles argo";
     static final String API_VERSION = "4.1.0";
     static final String FIRST_UPDATE = "2000-01-01 00:00:00.000";
-    public static final Set<String> READ_ONLY_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard"));
+    public static final Set<String> READ_ONLY_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load"));
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -305,6 +305,13 @@ public final class Argo {
         options.append('}');
         String body = "{\"dataultimoaggiornamento\":" + Json.quote(p.since) + ",\"opzioni\":" + Json.quote(options.toString()) + "}";
         return unwrapDashboard(api("POST", "dashboard/dashboard", p, body));
+    }
+
+    /** The ricevimenti (parent-teacher meetings): slots and the family's bookings. Read-only.
+     *  Needs the dashboard pk (pkScheda); returns the inner "data" object. */
+    public Map<String, Object> ricevimenti(Profile p, String pkScheda) throws IOException {
+        String body = "{\"pkScheda\":" + Json.quote(pkScheda) + "}";
+        return Json.obj(Json.obj(api("POST", "ricevimento/load", p, body)), "data");
     }
 
     /** Argo wraps the dashboard as {"data": {"dati": [{...}]}}. */

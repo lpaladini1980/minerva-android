@@ -131,6 +131,61 @@ public final class Cards {
         return new Row(day(i.day), "", kind, detail, toJustify);
     }
 
+    /** The cards plus a "Colloqui prenotati" card from the ricevimenti (inserted after "Per domani"). */
+    public static List<Card> build(Map<String, Object> dashboard, Map<String, Object> ricevimenti, LocalDate today) {
+        List<Card> cards = build(dashboard, today);
+        Card colloqui = colloquiCard(ricevimenti, today);
+        if (!colloqui.rows.isEmpty()) cards.add(1, colloqui);
+        return cards;
+    }
+
+    /** The family's booked colloqui as a card: day, teacher, time and place. Past ones are dropped. */
+    public static Card colloquiCard(Map<String, Object> ricevimenti, LocalDate today) {
+        Card card = new Card("Colloqui prenotati", "");
+        if (ricevimenti == null) return card;
+        for (Object o : Json.list(ricevimenti, "prenotazioni")) {
+            Map<String, Object> pren = Json.obj(o);
+            Map<String, Object> disp = Json.obj(pren, "disponibilita");
+            Map<String, Object> doc = Json.obj(pren, "docente");
+            String date = Json.str(disp, "datDisponibilita");
+            if (date.isEmpty()) date = Json.str(pren, "datEvento");
+            if (date.length() >= 10) {
+                try {
+                    if (LocalDate.parse(date.substring(0, 10)).isBefore(today)) continue;
+                } catch (RuntimeException ignored) {
+                    // keep it if the date cannot be parsed
+                }
+            }
+            String teacher = titleWords(Json.str(doc, "desNome") + " " + Json.str(doc, "desCognome"));
+            String start = oneOf(disp, "oraInizio", "ora_Inizio");
+            String end = oneOf(disp, "oraFine", "ora_Fine");
+            String time = start.isEmpty() ? "" : start + (end.isEmpty() ? "" : "-" + end);
+            String place = Json.str(disp, "desLuogoRicevimento");
+            String detail = time + (place.isEmpty() || time.isEmpty() ? place : " · " + place);
+            card.rows.add(new Row(day(date), teacher, "Colloquio", detail, false));
+        }
+        return card;
+    }
+
+    /** Each word capitalised: "ROSSI ANNA" or "rossi anna" -> "Rossi Anna". */
+    static String titleWords(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String w : s.trim().toLowerCase(java.util.Locale.ITALIAN).split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return b.toString();
+    }
+
+    private static String oneOf(Map<String, Object> m, String... keys) {
+        for (String k : keys) {
+            String v = Json.str(m, k);
+            if (!v.isEmpty()) return v;
+        }
+        return "";
+    }
+
     public static List<Card> build(Map<String, Object> dashboard, LocalDate today) {
         List<Card> cards = new ArrayList<>();
         LocalDate next = nextSchoolDay(today);

@@ -4,8 +4,9 @@ Minerva for Android: the unofficial, **read-only** Argo DidUp Famiglia app (plai
 Developed by the `pl-dev-minerva` agent, which lives in Paladia (the workspace hub, Paladia#135) with every other
 agent and skill; this repository is cloned in `Paladia/repos/minerva-android`. Start Claude Code from Paladia.
 
-- **Read-only, always**: the client allows only `POST login`, `GET profilo` and `POST dashboard/dashboard`
-  (`Argo.READ_ONLY_CALLS`). Never add a call that writes, acknowledges, consents, justifies or downloads.
+- **Read-only, always**: the client allows only `POST login`, `GET profilo`, `POST dashboard/dashboard` and
+  `POST ricevimento/load` (`Argo.READ_ONLY_CALLS`). Never add a call that writes, acknowledges, consents, justifies or
+  downloads.
 - **Language**: everything in the repository is English; text shown in the app is Italian.
 - **Data**: fixtures are invented (`fixtures/`); never real names, grades or messages, in code, tests, issues or commits.
 - **Secrets**: the release keystore is outside every repository (OneDrive `Backup\`); its path and password come from
