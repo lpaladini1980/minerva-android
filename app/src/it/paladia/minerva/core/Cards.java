@@ -123,6 +123,12 @@ public final class Cards {
         return new Row(day(i.day), capitalize(i.subject), text, String.join(" · ", tags), ack || consent);
     }
 
+    /** The deadline date (YYYY-MM-DD) of a notice, or "" when it has none. */
+    static String noticeDeadline(Report.Item i) {
+        Matcher m = Pattern.compile("\\(deadline (\\d{4}-\\d{2}-\\d{2})\\)").matcher(i.text);
+        return m.find() ? m.group(1) : "";
+    }
+
     static Row absenceRow(Report.Item i) {
         String kind = i.subject.equals("absence") ? "Assenza" : i.subject.equals("late entry") ? "Ingresso in ritardo"
                 : i.subject.equals("early exit") ? "Uscita anticipata" : "Evento";
@@ -214,11 +220,27 @@ public final class Cards {
         }
         cards.add(grades);
 
-        Card sign = new Card("Da firmare nell'app DidUp", "");
-        for (Report.Item i : Report.build(dashboard, "notices", new Report.Range(today.minusDays(365), today), today)) {
+        List<Report.Item> notices = Report.build(dashboard, "notices", new Report.Range(today.minusDays(365), today), today);
+        // Soonest deadline first, then the rest newest first: the urgent adesioni rise to the top.
+        notices.sort((a, b) -> {
+            String da = noticeDeadline(a), db = noticeDeadline(b);
+            if (!da.equals(db)) {
+                if (da.isEmpty()) return 1;
+                if (db.isEmpty()) return -1;
+                return da.compareTo(db);
+            }
+            return b.day.compareTo(a.day);
+        });
+        List<Row> toSign = new ArrayList<>();
+        for (Report.Item i : notices) {
             Row r = noticeRow(i);
-            if (r.alert) sign.rows.add(0, r);
+            if (r.alert) toSign.add(r);
         }
+        int total = toSign.size();
+        Card sign = new Card(total > 0 ? "Da firmare nell'app DidUp (" + total + ")" : "Da firmare nell'app DidUp", "");
+        int cap = 8;
+        for (int k = 0; k < total && k < cap; k++) sign.rows.add(toSign.get(k));
+        if (total > cap) sign.rows.add(new Row("", "", "…e altri " + (total - cap) + " da firmare in DidUp", "", false));
         cards.add(sign);
 
         Card absences = new Card("Assenze e note", "");
