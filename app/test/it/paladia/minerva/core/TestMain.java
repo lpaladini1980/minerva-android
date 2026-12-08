@@ -154,7 +154,7 @@ public final class TestMain {
         Map<String, Object> d = Argo.unwrapDashboard(Json.parse(withToday));
         List<Cards.Card> cards = Cards.build(d, LocalDate.of(2026, 10, 5));  // Monday
         equal(Arrays.asList("Per domani (mar 6/10)", "Verifiche e interrogazioni", "Compiti dei prossimi giorni", "Voti",
-                "Da firmare nell'app DidUp", "Assenze e note"), titles(cards), "card titles");
+                "Da firmare nell'app DidUp (1)", "Assenze e note"), titles(cards), "card titles");
         Cards.Row tomorrow = cards.get(0).rows.get(0);
         equal("Italiano", tomorrow.label, "tomorrow subject");
         equal("Leggere il capitolo 3", tomorrow.main, "tomorrow task");
@@ -165,6 +165,8 @@ public final class TestMain {
         equal(1, cards.get(2).rows.size(), "rest of the week without tomorrow");
         equal("Media generale 7,25", cards.get(3).rows.get(0).main, "average first");
         equal("6½", cards.get(3).rows.get(1).main, "newest grade first");
+        equal("2026-10-10", Cards.noticeDeadline(new Report.Item("2026-10-01", "notices", "X", "Avviso (deadline 2026-10-10)")), "deadline parsed");
+        equal("", Cards.noticeDeadline(new Report.Item("2026-10-01", "notices", "X", "Avviso senza scadenza")), "no deadline");
         Cards.Row sign = cards.get(4).rows.get(0);
         equal("Uscita didattica al museo - Dirigente", sign.main, "to sign text");
         equal("entro sab 10/10 · presa visione · adesione", sign.detail, "to sign tags");
