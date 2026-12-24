@@ -167,6 +167,41 @@ public final class Parts {
         return box;
     }
 
+    /** One line per subject: subject and teacher on the left, the mean and the count of grades on the right. */
+    public LinearLayout subjectAverages(List<Cards.SubjectAverage> subjects, Colors.Accent a) {
+        Colors.Palette p = ui.theme.palette;
+        LinearLayout box = column();
+        for (Cards.SubjectAverage s : subjects) {
+            LinearLayout row = new LinearLayout(context);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(ui.dp(Ui.S3), ui.dp(Ui.S2), ui.dp(Ui.S3), ui.dp(Ui.S2));
+            row.setMinimumHeight(ui.dp(48));
+            LinearLayout left = column();
+            left.addView(ui.text(s.subject, Type.BODY, p.onSurface));
+            if (!s.teacher.isEmpty()) left.addView(ui.text(s.teacher, Type.DETAIL, p.onSurfaceVariant));
+            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            String count = s.count == 1 ? "1 voto" : s.count + " voti";
+            LinearLayout right = column();
+            right.setGravity(Gravity.END);
+            String text = s.average.isEmpty() ? "Solo giudizi" : s.average;
+            TextView mean = ui.text(text, s.average.isEmpty() ? Type.DETAIL : Type.LABEL, s.average.isEmpty() ? p.onSurfaceVariant : a.onContainer);
+            mean.setFontFeatureSettings("tnum");
+            if (!s.average.isEmpty()) {
+                mean.setBackground(ui.rounded(a.container, 100));
+                mean.setPadding(ui.dp(Ui.S3), ui.dp(Ui.S1), ui.dp(Ui.S3), ui.dp(Ui.S1));
+                right.addView(mean);
+                right.addView(ui.text(count, Type.DETAIL, p.onSurfaceVariant));
+            } else {
+                right.addView(mean);
+            }
+            row.addView(right);
+            row.setContentDescription(s.subject + (s.teacher.isEmpty() ? "" : ", " + s.teacher)
+                    + (s.average.isEmpty() ? ", solo giudizi" : ", media indicativa " + s.average + ", " + count));
+            box.addView(row);
+        }
+        return box;
+    }
+
     /** Rows of one list: each on its own tone, outer corners round, inner corners nearly square, a thin gap between. */
     public LinearLayout group(List<Cards.Row> rows, Colors.Accent a) {
         List<View> views = new ArrayList<>();
@@ -250,11 +285,16 @@ public final class Parts {
             icon.setImageTintList(ColorStateList.valueOf(on1 ? a.onContainer : p.onSurfaceVariant));
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             indicator.addView(icon, new FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER));
-            item.addView(indicator, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(32)));
+            LinearLayout.LayoutParams pill = new LinearLayout.LayoutParams(ui.dp(56), ui.dp(32));
+            pill.gravity = Gravity.CENTER_HORIZONTAL;
+            item.addView(indicator, pill);
             TextView label = ui.text(labels[i], Type.NAV, on1 ? p.onSurface : p.onSurfaceVariant);
             if (on1) label.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false));
-            label.setPadding(0, ui.dp(Ui.S1), 0, 0);
-            item.addView(label);
+            label.setGravity(Gravity.CENTER_HORIZONTAL);
+            label.setSingleLine();
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setPadding(ui.dp(Ui.S1), ui.dp(Ui.S1), ui.dp(Ui.S1), 0);
+            item.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             item.setBackground(ui.ripple(0, 0));
             item.setClickable(true);
             item.setFocusable(true);
