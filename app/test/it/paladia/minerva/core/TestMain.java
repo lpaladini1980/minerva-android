@@ -48,6 +48,7 @@ public final class TestMain {
         testCompletedLogin();
         testCards();
         testColloqui();
+        testBookAndCancel();
         testLinks();
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
@@ -118,11 +119,55 @@ public final class TestMain {
         Map<String, Object> dash = Argo.unwrapDashboard(Json.parse(fixture("dashboard.json")));
         List<Cards.Card> cards = Cards.build(dash, data, LocalDate.of(2026, 10, 5));
         equal("Colloqui prenotati", cards.get(1).title, "colloqui card after Per domani");
+
+        LocalDate today = LocalDate.of(2026, 10, 5);
+        List<Cards.Meeting> mine = Cards.bookings(data, today);
+        equal(1, mine.size(), "one booking");
+        equal("PREN1", mine.get(0).pk, "booking keeps its pk, to cancel it");
+        equal("mer 14/10 · Anna Rossi · 15:00-17:00 · Sede", mine.get(0).describe(), "confirmation names the meeting");
+        List<Cards.Meeting> free = Cards.freeSlots(data, today);
+        equal(1, free.size(), "free slots: not mine, not full");
+        equal("SLOT2", free.get(0).pk, "free slot pk");
+        equal("Luca Bianchi", free.get(0).teacher, "free slot teacher");
+        equal(0, Cards.freeSlots(data, LocalDate.of(2026, 10, 15)).size(), "booking window closed");
+        equal(0, Cards.freeSlots(data, LocalDate.of(2026, 9, 20)).size(), "booking window not open yet");
+        equal("G1", Json.str(Cards.parent(data), "pk"), "the parent who books");
+    }
+
+    /** Booking and cancelling send DidUp's bodies to the two write calls, and a refusal from Argo is an error. */
+    static void testBookAndCancel() throws IOException {
+        Map<String, Object> data = Json.obj(Json.obj(Json.parse(fixture("ricevimenti.json"))), "data");
+        List<String[]> sent = new ArrayList<>();
+        String[] answer = {"{\"success\":true,\"data\":{\"success\":true,\"message\":\"ok\",\"value\":0},\"value\":0}"};
+        Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
+            sent.add(new String[]{m, u, b == null ? "" : new String(b, StandardCharsets.UTF_8)});
+            return new Http.Response(200, new LinkedHashMap<>(), answer[0].getBytes(StandardCharsets.UTF_8));
+        });
+        Argo.Profile p = new Argo.Profile("t", "c", new LinkedHashMap<>());
+        argo.book(p, "SLOT2", Cards.parent(data));
+        equal(Argo.API_BASE + "ricevimento/aggiungi", sent.get(0)[1], "book call");
+        Map<String, Object> body = Json.obj(Json.parse(sent.get(0)[2]));
+        equal("SLOT2", Json.str(body, "pkDisponibilita"), "book slot");
+        equal("G1", Json.str(body, "pkMittente"), "book parent");
+        equal("parent@example.org", Json.str(body, "email"), "book email");
+        equal("0000000000", Json.str(body, "telefono"), "book phone");
+        argo.cancel(p, "PREN1");
+        equal(Argo.API_BASE + "ricevimento/eliminaprenotazione", sent.get(1)[1], "cancel call");
+        equal("PREN1", Json.str(Json.obj(Json.parse(sent.get(1)[2])), "pkPrenotazione"), "cancel booking pk");
+        answer[0] = "{\"success\":true,\"data\":{\"success\":false,\"message\":\"Posti esauriti\",\"value\":1},\"value\":1}";
+        String error = "";
+        try {
+            argo.book(p, "SLOT2", Cards.parent(data));
+        } catch (IOException e) {
+            error = e.getMessage();
+        }
+        equal("Prenotazione non riuscita: Posti esauriti", error, "Argo's refusal is shown");
     }
 
     static void testKnownCalls() {
         equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard",
-                "POST ricevimento/load")), Argo.KNOWN_CALLS, "allowlist");
+                "POST ricevimento/load", "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione")), Argo.KNOWN_CALLS,
+                "allowlist");
         List<String> sent = new ArrayList<>();
         Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
             sent.add(u);

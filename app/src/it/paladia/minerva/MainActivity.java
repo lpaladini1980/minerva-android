@@ -1,6 +1,7 @@
 package it.paladia.minerva;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -38,7 +39,8 @@ import it.paladia.minerva.core.Links;
 
 /**
  * Minerva: one dashboard per child (swipe or tap the name), pull down to refresh. No AI: it
- * shows the register only. Only known Argo calls (Argo.KNOWN_CALLS). School data lives only in memory, never on disk.
+ * shows the register, and books and cancels ricevimenti in two taps plus a confirmation (lpaladini1980/paladia#743).
+ * Only known Argo calls (Argo.KNOWN_CALLS). School data lives only in memory, never on disk.
  * UI built in code, no XML layouts, no AndroidX (the app is built without Gradle).
  */
 public class MainActivity extends Activity {
@@ -230,9 +232,15 @@ public class MainActivity extends Activity {
         }
         Argo.Profile p = Data.profiles.get(Data.selected);
         if (!loading) status.setText("Aggiornato alle " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN)
-                .format(new java.util.Date(Data.loadedAt)) + " · solo lettura");
-        for (Cards.Card card : Cards.build(Data.dashboards.get(p.token), Data.ricevimenti.get(p.token), LocalDate.now()))
-            content.addView(cardView(card));
+                .format(new java.util.Date(Data.loadedAt)));
+        List<Cards.Card> cards = Cards.build(Data.dashboards.get(p.token), LocalDate.now());
+        for (int i = 0; i < cards.size(); i++) {
+            content.addView(cardView(cards.get(i)));
+            if (i == 0) {
+                View meetings = meetingsView(p);
+                if (meetings != null) content.addView(meetings);
+            }
+        }
         scroll.scrollTo(0, 0);
     }
 
@@ -272,6 +280,87 @@ public class MainActivity extends Activity {
             box.addView(row);
         }
         return box;
+    }
+
+    // --- ricevimenti (#743): booked ones with «Annulla», «Prenota un colloquio», a confirmation before every write ----
+
+    /** The card of the ricevimenti: each booking with «Annulla», then «Prenota un colloquio» (null without data). */
+    private View meetingsView(Argo.Profile p) {
+        Map<String, Object> data = Data.ricevimenti.get(p.token);
+        if (data == null) return null;
+        LocalDate today = LocalDate.now();
+        List<Cards.Meeting> mine = Cards.bookings(data, today);
+        List<Cards.Meeting> free = Cards.freeSlots(data, today);
+        if (mine.isEmpty() && free.isEmpty()) return null;
+        LinearLayout box = (LinearLayout) cardView(new Cards.Card("Colloqui", "Nessun colloquio prenotato."));
+        if (!mine.isEmpty()) box.removeViewAt(1);
+        for (Cards.Meeting m : mine) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(8), 0, dp(2));
+            TextView what = text(m.describe(), 15, 0xFF263238, false);
+            row.addView(what, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            Button cancel = new Button(this);
+            cancel.setText("Annulla");
+            cancel.setOnClickListener(v -> confirm("Annullare il colloquio?", m.describe(), "Annulla il colloquio",
+                    () -> write(p, argo -> argo.cancel(argo.sameProfile(p), m.pk), "Colloquio annullato.")));
+            row.addView(cancel);
+            box.addView(row);
+        }
+        Map<String, Object> parent = Cards.parent(data);
+        if (!free.isEmpty() && parent != null) {
+            Button book = new Button(this);
+            book.setText("Prenota un colloquio");
+            book.setOnClickListener(v -> pickSlot(p, free, parent));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, dp(8), 0, 0);
+            box.addView(book, lp);
+        }
+        return box;
+    }
+
+    /** One tap on a free slot, then the confirmation that names it. */
+    private void pickSlot(Argo.Profile p, List<Cards.Meeting> free, Map<String, Object> parent) {
+        String[] items = new String[free.size()];
+        for (int i = 0; i < items.length; i++) {
+            Cards.Meeting m = free.get(i);
+            items[i] = m.describe() + (m.max > 0 ? " · liberi " + (m.max - m.taken) : "");
+        }
+        new AlertDialog.Builder(this).setTitle("Prenota per " + p.displayName()).setItems(items, (d, i) -> {
+            Cards.Meeting m = free.get(i);
+            confirm("Prenotare il colloquio?", m.describe() + "\nPer " + p.displayName(), "Prenota",
+                    () -> write(p, argo -> argo.book(argo.sameProfile(p), m.pk, parent), "Colloquio prenotato."));
+        }).setNegativeButton("Chiudi", null).show();
+    }
+
+    private void confirm(String title, String message, String yes, Runnable action) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                .setPositiveButton(yes, (d, w) -> action.run()).setNegativeButton("No", null).show();
+    }
+
+    interface Write {
+        void run(Argo argo) throws Exception;
+    }
+
+    /** A write on Argo with a fresh login (the tokens in memory may be old), then the register is read again. */
+    private void write(Argo.Profile p, Write action, String done) {
+        Settings s = Settings.load(this);
+        status.setText("Invio al registro…");
+        worker.execute(() -> {
+            try {
+                Argo argo = new Argo(s.school, s.username, s.password, Http.DEFAULT);
+                argo.login();
+                action.run(argo);
+                runOnUiThread(() -> {
+                    status.setText(done);
+                    load(true);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Non riuscito").setMessage(e.getMessage())
+                        .setPositiveButton("OK", null).show());
+            }
+        });
     }
 
     /** Swipe left or right to change daughter; pull down from the top to refresh. */
