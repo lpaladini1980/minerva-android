@@ -322,7 +322,8 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** «Firma tutte (N)» under the card «Da firmare»: one confirmation, then every «presa visione» of this child. */
+    /** «Firma tutte (N)» at the top of the card «Da firmare», under its title: one confirmation, then every «presa
+     *  visione» of this child. */
     private void addSignAll(LinearLayout box, Argo.Profile p) {
         Map<String, Object> dash = Data.dashboards.get(p.token);
         List<Cards.Unread> unread = Cards.unread(dash);
@@ -341,8 +342,8 @@ public class MainActivity extends Activity {
                     }
                 }, unread.size() + " prese visione firmate.")));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, dp(8), 0, 0);
-        box.addView(all, lp);
+        lp.setMargins(0, dp(8), 0, dp(4));
+        box.addView(all, 1, lp);
     }
 
     /** One tap on a free slot, then the confirmation that names it. */
