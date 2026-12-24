@@ -122,7 +122,7 @@ public final class TestMain {
 
         LocalDate today = LocalDate.of(2026, 10, 5);
         List<Cards.Meeting> mine = Cards.bookings(data, today);
-        equal(1, mine.size(), "one booking");
+        equal(1, mine.size(), "one booking: the one with flgAnnullato is left out");
         equal("PREN1", mine.get(0).pk, "booking keeps its pk, to cancel it");
         equal("mer 14/10 · Anna Rossi · 15:00-17:00 · Sede", mine.get(0).describe(), "confirmation names the meeting");
         List<Cards.Meeting> free = Cards.freeSlots(data, today);
