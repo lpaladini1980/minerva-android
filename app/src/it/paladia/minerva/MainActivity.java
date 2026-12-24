@@ -124,6 +124,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Settings s = Settings.load(this);
+        Cards.yearStartMonth = s.yearStartMonth;
+        Cards.yearStartDay = s.yearStartDay;
         if (!s.complete()) {
             startActivity(new Intent(this, SettingsActivity.class));
             return;

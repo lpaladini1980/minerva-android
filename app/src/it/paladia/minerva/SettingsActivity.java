@@ -1,6 +1,7 @@
 package it.paladia.minerva;
 
 import android.app.Activity;
+import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
@@ -16,6 +17,13 @@ import it.paladia.minerva.ui.Ui.Type;
 public class SettingsActivity extends Activity {
     private Ui ui;
     private EditText school, username, password;
+    private int startMonth = 9, startDay = 1;
+    private static final String[] MONTHS = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
+            "agosto", "settembre", "ottobre", "novembre", "dicembre"};
+
+    private String startLabel() {
+        return "Inizio anno scolastico: " + startDay + " " + MONTHS[startMonth - 1];
+    }
 
     private EditText field(LinearLayout parent, String label, String value, int type) {
         TextView l = ui.text(label, Type.DETAIL, ui.theme.palette.onSurfaceVariant);
@@ -62,6 +70,20 @@ public class SettingsActivity extends Activity {
         username = field(form, "Utente", s.username, text);
         password = field(form, "Password", s.password, secret);
 
+        startMonth = s.yearStartMonth;
+        startDay = s.yearStartDay;
+        TextView yearNote = ui.text("«Voti» mostra voti, assenze e note da questa data; la media per materia usa gli stessi voti.",
+                Type.DETAIL, ui.theme.palette.onSurfaceVariant);
+        yearNote.setPadding(0, ui.dp(Ui.S5), 0, ui.dp(Ui.S2));
+        form.addView(yearNote);
+        TextView[] start = new TextView[1];
+        start[0] = ui.tonal(startLabel(), ui.theme.accent(0), v -> new DatePickerDialog(this, (picker, y, m, d) -> {
+            startMonth = m + 1;
+            startDay = d;
+            start[0].setText(startLabel());
+        }, java.time.LocalDate.now().getYear(), startMonth - 1, startDay).show());
+        form.addView(start[0], new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         TextView save = ui.filled("Salva", ui.theme.accent(0), Ui.TARGET, v -> {
             read().save(this);
             finish();
@@ -78,6 +100,8 @@ public class SettingsActivity extends Activity {
         s.school = school.getText().toString().trim();
         s.username = username.getText().toString().trim();
         s.password = password.getText().toString();
+        s.yearStartMonth = startMonth;
+        s.yearStartDay = startDay;
         return s;
     }
 }
