@@ -49,6 +49,7 @@ public final class TestMain {
         testCards();
         testMarks();
         testSubjectAverages();
+        testRealShapedNote();
         testColloqui();
         testMeetingGroups();
         testBookAndCancel();
@@ -489,6 +490,20 @@ public final class TestMain {
         Cards.SubjectAverage mixed = Cards.subjectAverages(primary).get(0);
         equal("6,9", mixed.average, "judgments listed but not averaged");
         equal(2, mixed.count, "only numbers counted");
+    }
+
+    static void testRealShapedNote() throws IOException {
+        // Shaped like a real item: data and datGiorno empty, the date in datNota, the text in desNota (lpaladini1980/paladia#755).
+        String shaped = fixture("dashboard.json").replace("{\"data\": \"2026-09-30\", \"docente\": \"(Prof.ssa GIALLI SARA)\", \"descrizione\": \"Disturba durante la lezione\"}",
+                "{\"data\": \"\", \"datGiorno\": \"\", \"datNota\": \"2026-10-02\", \"oraNota\": \"10:15\", \"datEvento\": \"2026-10-02\","
+                + " \"docente\": \"(Prof.ssa GIALLI SARA)\", \"desNota\": \"Chiacchiera durante la lezione\", \"descrizione\": \"\"}");
+        Map<String, Object> d = Argo.unwrapDashboard(Json.parse(shaped));
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        List<Cards.Row> rows = Cards.absences(d, monday);
+        equal(Cards.NOTE, rows.get(0).label, "note listed in Assenze e note");
+        equal("Chiacchiera durante la lezione (10:15)", rows.get(0).main, "note text from desNota with the time");
+        equal("ven 2/10", rows.get(0).day, "note date from datNota");
+        equal(Cards.NOTE, Cards.today(d, monday).attention.get(0).label, "note shown in Oggi");
     }
 
     static void testMessages() {
