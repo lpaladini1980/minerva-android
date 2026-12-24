@@ -38,7 +38,7 @@ import it.paladia.minerva.core.Links;
 
 /**
  * Minerva: one dashboard per child (swipe or tap the name), pull down to refresh. No AI: it
- * shows the register only. Read-only on Argo (Argo.READ_ONLY_CALLS). School data lives only in memory, never on disk.
+ * shows the register only. Only known Argo calls (Argo.KNOWN_CALLS). School data lives only in memory, never on disk.
  * UI built in code, no XML layouts, no AndroidX (the app is built without Gradle).
  */
 public class MainActivity extends Activity {

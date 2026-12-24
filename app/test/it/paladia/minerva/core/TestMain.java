@@ -43,7 +43,7 @@ public final class TestMain {
         testExpectedReport();
         testDefaultRanges();
         testHelpers();
-        testReadOnly();
+        testKnownCalls();
         testLogin();
         testCompletedLogin();
         testCards();
@@ -120,9 +120,9 @@ public final class TestMain {
         equal("Colloqui prenotati", cards.get(1).title, "colloqui card after Per domani");
     }
 
-    static void testReadOnly() {
+    static void testKnownCalls() {
         equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard",
-                "POST ricevimento/load")), Argo.READ_ONLY_CALLS, "allowlist");
+                "POST ricevimento/load")), Argo.KNOWN_CALLS, "allowlist");
         List<String> sent = new ArrayList<>();
         Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
             sent.add(u);

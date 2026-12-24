@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /**
  * Web links in the register's text (homework, reminders), so the app can make them tappable (lpaladini1980/paladia#598).
  * Links to Argo's own hosts are left out: opening one (an attachment download) could count as an acknowledgement,
- * and the app never writes on Argo.
+ * which the app does only as a known call with a confirmation (lpaladini1980/paladia#742).
  */
 public final class Links {
     private Links() {
