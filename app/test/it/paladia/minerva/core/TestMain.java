@@ -49,6 +49,7 @@ public final class TestMain {
         testCards();
         testColloqui();
         testBookAndCancel();
+        testAcknowledge();
         testLinks();
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
@@ -134,6 +135,22 @@ public final class TestMain {
         equal("G1", Json.str(Cards.parent(data), "pk"), "the parent who books");
     }
 
+    /** «Presa visione» sends DidUp's body with presaVisione S to the captured call. */
+    static void testAcknowledge() throws IOException {
+        List<String[]> sent = new ArrayList<>();
+        Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
+            sent.add(new String[]{u, new String(b, StandardCharsets.UTF_8)});
+            return new Http.Response(200, new LinkedHashMap<>(),
+                    "{\"success\":true,\"msg\":\"\",\"data\":{\"success\":true,\"message\":\"ok\"},\"value\":0}".getBytes(StandardCharsets.UTF_8));
+        });
+        argo.acknowledge(new Argo.Profile("t", "c", new LinkedHashMap<>()), "SCHEDA1", "MSG1");
+        equal(Argo.API_BASE + "famiglia/presavisioneadesione", sent.get(0)[0], "acknowledge call");
+        Map<String, Object> body = Json.obj(Json.parse(sent.get(0)[1]));
+        equal("MSG1", Json.str(body, "prgMessaggio"), "acknowledge message");
+        equal("S", Json.str(body, "presaVisione"), "acknowledge flag");
+        equal("SCHEDA1", Json.str(body, "pkScheda"), "acknowledge scheda");
+    }
+
     /** Booking and cancelling send DidUp's bodies to the two write calls, and a refusal from Argo is an error. */
     static void testBookAndCancel() throws IOException {
         Map<String, Object> data = Json.obj(Json.obj(Json.parse(fixture("ricevimenti.json"))), "data");
@@ -166,7 +183,7 @@ public final class TestMain {
 
     static void testKnownCalls() {
         equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard",
-                "POST ricevimento/load", "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione")), Argo.KNOWN_CALLS,
+                "POST ricevimento/load", "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione")), Argo.KNOWN_CALLS,
                 "allowlist");
         List<String> sent = new ArrayList<>();
         Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
@@ -199,7 +216,8 @@ public final class TestMain {
         Map<String, Object> d = Argo.unwrapDashboard(Json.parse(withToday));
         List<Cards.Card> cards = Cards.build(d, LocalDate.of(2026, 10, 5));  // Monday
         equal(Arrays.asList("Per domani (mar 6/10)", "Verifiche e interrogazioni", "Compiti dei prossimi giorni", "Voti",
-                "Da firmare nell'app DidUp (1)", "Assenze e note"), titles(cards), "card titles");
+                "Da firmare (1)", "Assenze e note"), titles(cards), "card titles");
+        equal(Arrays.asList("MSG1"), Cards.unread(d), "only the unread notice is signed");
         Cards.Row tomorrow = cards.get(0).rows.get(0);
         equal("Italiano", tomorrow.label, "tomorrow subject");
         equal("Leggere il capitolo 3", tomorrow.main, "tomorrow task");
