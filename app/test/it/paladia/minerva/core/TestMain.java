@@ -47,6 +47,9 @@ public final class TestMain {
         testLogin();
         testCompletedLogin();
         testCards();
+        testMarks();
+        testSubjectAverages();
+        testRealShapedNote();
         testColloqui();
         testMeetingGroups();
         testBookAndCancel();
@@ -453,6 +456,54 @@ public final class TestMain {
     static void atLeast(int fg, int bg, String what) {
         double got = Colors.contrast(fg, bg);
         check(got >= 4.5, "contrast of " + what + ": " + got);
+    }
+
+    static void testMarks() {
+        equal(7.25, Marks.parse("7+"), "plus is a quarter up");
+        equal(6.75, Marks.parse("7-"), "minus is a quarter down");
+        equal(6.5, Marks.parse("6½"), "half sign");
+        equal(6.5, Marks.parse("6 1/2"), "half with a fraction");
+        equal(6.5, Marks.parse("6/7"), "between two marks");
+        equal(7.5, Marks.parse("7,5"), "decimal comma");
+        equal(8.0, Marks.parse(" 8 "), "plain mark");
+        check(Marks.parse("ottimo") == null, "a judgment is not a number");
+        check(Marks.parse("") == null, "an empty mark is not a number");
+        check(Marks.parse("11") == null, "above ten is not a mark");
+    }
+
+    static void testSubjectAverages() throws IOException {
+        Cards.Grades grades = Cards.grades(Argo.unwrapDashboard(Json.parse(fixture("dashboard.json"))), LocalDate.of(2026, 10, 5));
+        equal(2, grades.subjects.size(), "one entry per subject");
+        equal("Storia", grades.subjects.get(0).subject, "subject of the newest grade first");
+        equal("Prof. Neri Paolo", grades.subjects.get(0).teacher, "teacher of the subject");
+        equal("6,5", grades.subjects.get(0).average, "mean of one grade");
+        equal("8,5", grades.subjects.get(1).average, "mean of two grades");
+        equal(2, grades.subjects.get(1).count, "count of grades");
+        List<Cards.Row> primary = new java.util.ArrayList<>();
+        primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "ottimo", ""));
+        primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "buono", ""));
+        Cards.SubjectAverage onlyJudgments = Cards.subjectAverages(primary).get(0);
+        equal("", onlyJudgments.average, "judgments only: no mean");
+        equal(0, onlyJudgments.count, "judgments only: nothing counted");
+        primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "7+", ""));
+        primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "6/7", ""));
+        Cards.SubjectAverage mixed = Cards.subjectAverages(primary).get(0);
+        equal("6,9", mixed.average, "judgments listed but not averaged");
+        equal(2, mixed.count, "only numbers counted");
+    }
+
+    static void testRealShapedNote() throws IOException {
+        // Shaped like a real item: data and datGiorno empty, the date in datNota, the text in desNota (lpaladini1980/paladia#755).
+        String shaped = fixture("dashboard.json").replace("{\"data\": \"2026-09-30\", \"docente\": \"(Prof.ssa GIALLI SARA)\", \"descrizione\": \"Disturba durante la lezione\"}",
+                "{\"data\": \"\", \"datGiorno\": \"\", \"datNota\": \"2026-10-02\", \"oraNota\": \"10:15\", \"datEvento\": \"2026-10-02\","
+                + " \"docente\": \"(Prof.ssa GIALLI SARA)\", \"desNota\": \"Chiacchiera durante la lezione\", \"descrizione\": \"\"}");
+        Map<String, Object> d = Argo.unwrapDashboard(Json.parse(shaped));
+        LocalDate monday = LocalDate.of(2026, 10, 5);
+        List<Cards.Row> rows = Cards.absences(d, monday);
+        equal(Cards.NOTE, rows.get(0).label, "note listed in Assenze e note");
+        equal("Chiacchiera durante la lezione (10:15)", rows.get(0).main, "note text from desNota with the time");
+        equal("ven 2/10", rows.get(0).day, "note date from datNota");
+        equal(Cards.NOTE, Cards.today(d, monday).attention.get(0).label, "note shown in Oggi");
     }
 
     static void testMessages() {

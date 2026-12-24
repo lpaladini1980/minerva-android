@@ -323,6 +323,12 @@ public class MainActivity extends Activity {
             return;
         }
         if (!grades.average.isEmpty()) content.addView(parts.muted("Media generale " + grades.average));
+        content.addView(parts.heading("Media per materia", Type.ROW_TITLE, ui.theme.palette.onSurface));
+        LinearLayout averages = parts.card(null, a);
+        averages.addView(parts.subjectAverages(grades.subjects, a));
+        content.addView(averages);
+        content.addView(parts.muted("Media indicativa: la scuola può dare un peso diverso a scritti e orali."));
+        content.addView(parts.heading("Tutti i voti", Type.ROW_TITLE, ui.theme.palette.onSurface));
         LinearLayout box = parts.card(null, a);
         box.addView(parts.group(grades.rows, a));
         content.addView(box);

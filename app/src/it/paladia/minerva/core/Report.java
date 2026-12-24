@@ -191,10 +191,20 @@ public final class Report {
         List<Item> items = new ArrayList<>();
         for (Object o : Json.list(d, "noteDisciplinari")) {
             Map<String, Object> n = Json.obj(o);
-            LocalDate day = parseDay(truthy(n.get("data")) ? n.get("data") : n.get("datGiorno"));
-            if (day != null) items.add(new Item(day.toString(), "notes", Json.str(n, "docente"), Json.str(n, "descrizione").trim()));
+            // the real item leaves data and datGiorno empty: the date is in datNota (lpaladini1980/paladia#755)
+            LocalDate day = parseDay(firstFilled(n, "datNota", "datEvento", "data", "datGiorno"));
+            if (day == null) continue;
+            String text = firstFilled(n, "desNota", "descrizione", "desDescrizione").toString().trim();
+            String time = Json.str(n, "oraNota").trim();
+            items.add(new Item(day.toString(), "notes", Json.str(n, "docente"), time.isEmpty() || text.isEmpty() ? text : text + " (" + time + ")"));
         }
         return items;
+    }
+
+    /** The value of the first key that holds something, else an empty string. */
+    private static Object firstFilled(Map<String, Object> m, String... keys) {
+        for (String key : keys) if (truthy(m.get(key))) return m.get(key);
+        return "";
     }
 
     public static List<Item> collect(Map<String, Object> d, String section, LocalDate today) {
