@@ -174,15 +174,27 @@ public final class Cards {
         return card;
     }
 
-    /** The pks of the notices waiting only for a «presa visione» (pvRichiesta and not yet isPresaVisione), the ones
-     *  «Firma tutte» signs (lpaladini1980/paladia#746). Consents are left to DidUp. */
-    public static List<String> unread(Map<String, Object> dashboard) {
-        List<String> out = new ArrayList<>();
+    /** A notice to sign: its pk and the pk of its first attachment ("" without one), which Argo wants downloaded first. */
+    public static final class Unread {
+        public final String pk, attachment;
+
+        Unread(String pk, String attachment) {
+            this.pk = pk;
+            this.attachment = attachment;
+        }
+    }
+
+    /** The notices waiting only for a «presa visione» (pvRichiesta and not yet isPresaVisione), the ones «Firma tutte»
+     *  signs (lpaladini1980/paladia#746). Consents are left to DidUp. */
+    public static List<Unread> unread(Map<String, Object> dashboard) {
+        List<Unread> out = new ArrayList<>();
         if (dashboard == null) return out;
         for (Object o : Json.list(dashboard, "bacheca")) {
             Map<String, Object> n = Json.obj(o);
             String pk = Json.str(n, "pk");
-            if (!pk.isEmpty() && Report.flag(n.get("pvRichiesta")) && !Report.flag(n.get("isPresaVisione"))) out.add(pk);
+            if (pk.isEmpty() || !Report.flag(n.get("pvRichiesta")) || Report.flag(n.get("isPresaVisione"))) continue;
+            List<Object> files = Json.list(n, "listaAllegati");
+            out.add(new Unread(pk, files.isEmpty() ? "" : Json.str(Json.obj(files.get(0)), "pk")));
         }
         return out;
     }

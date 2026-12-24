@@ -40,7 +40,8 @@ public final class Argo {
     static final String API_VERSION = "4.1.0";
     static final String FIRST_UPDATE = "2000-01-01 00:00:00.000";
     public static final Set<String> KNOWN_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load",
-            "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione"));
+            "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione",
+            "POST famiglia/downloadallegatobacheca"));
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -337,6 +338,18 @@ public final class Argo {
     public void acknowledge(Profile p, String pkScheda, String prgMessaggio) throws IOException {
         String body = "{\"prgMessaggio\":" + Json.quote(prgMessaggio) + ",\"presaVisione\":\"S\",\"pkScheda\":" + Json.quote(pkScheda) + "}";
         written("Presa visione", api("POST", "famiglia/presavisioneadesione", p, body));
+    }
+
+    /** Downloads one attachment of a notice and throws the bytes away: Argo refuses a «presa visione» until at least
+     *  one attachment was downloaded («è necessario scaricare almeno un allegato», 2026-12-24). The call DidUp sends,
+     *  {uid, pkScheda}, answers {success, url}; the file is then fetched over HTTPS, kept only in memory and dropped. */
+    public void downloadAttachment(Profile p, String pkScheda, String uid) throws IOException {
+        Map<String, Object> m = Json.obj(api("POST", "famiglia/downloadallegatobacheca", p,
+                "{\"uid\":" + Json.quote(uid) + ",\"pkScheda\":" + Json.quote(pkScheda) + "}"));
+        String url = Json.str(m, "url");
+        if (!url.startsWith("https://")) throw new ArgoException("Allegato: indirizzo non valido");
+        Http.Response r = http.request("GET", url, new LinkedHashMap<>(), null);
+        if (r.status >= 400) throw new ArgoException("Allegato: HTTP " + r.status);
     }
 
     /** After a fresh login, the profile of the same child as `old` (same school code and name); throws when gone. */
