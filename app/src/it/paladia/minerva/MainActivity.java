@@ -4,10 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.method.LinkMovementMethod;
-import android.text.style.URLSpan;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -30,19 +26,23 @@ import it.paladia.minerva.core.Argo;
 import it.paladia.minerva.core.Cards;
 import it.paladia.minerva.core.Colors;
 import it.paladia.minerva.core.Http;
-import it.paladia.minerva.core.Links;
 import it.paladia.minerva.core.Messages;
+import it.paladia.minerva.ui.Parts;
 import it.paladia.minerva.ui.Ui;
 import it.paladia.minerva.ui.Ui.Type;
 
 /**
- * Minerva: one dashboard per child (swipe or tap the name), pull down to refresh. No AI: it
- * shows the register, and signs, books and cancels in a few taps plus a confirmation (lpaladini1980/paladia#743).
- * Only known Argo calls (Argo.KNOWN_CALLS). School data lives only in memory, never on disk.
+ * Minerva: one register per child (swipe or tap the name), five destinations in the bottom bar, pull down to refresh.
+ * No AI: it shows the register, and signs, books and cancels in a few taps plus a confirmation (lpaladini1980/paladia#743,
+ * #746). Only known Argo calls (Argo.KNOWN_CALLS). School data lives only in memory, never on disk.
  * UI built in code, no XML layouts, no AndroidX (the app is built without Gradle).
  */
 public class MainActivity extends Activity {
     private static final long STALE_MS = 10 * 60 * 1000;
+    private static final String DIDUP = "it.argosoft.didup.famiglia.new";
+    private static final String[] SECTIONS = {"Oggi", "Agenda", "Voti", "Bacheca", "Colloqui"};
+    private static final String[] ICONS = {"ic_today", "ic_agenda", "ic_grades", "ic_board", "ic_meetings"};
+    private static final int TODAY = 0, AGENDA = 1, GRADES = 2, BOARD = 3, MEETINGS = 4;
 
     /** In-memory data for the whole process: survives the activity being recreated, never written to disk. */
     static final class Data {
@@ -51,12 +51,18 @@ public class MainActivity extends Activity {
         static Map<String, Map<String, Object>> ricevimenti = new HashMap<>();
         static long loadedAt;
         static int selected;
+        static int section = TODAY;
+        static boolean absencesTab;   // «Voti»: the second tab, «Assenze e note»
+        static boolean allNotices;    // «Bacheca»: «Tutte» instead of «Da firmare»
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Ui ui;
+    private Parts parts;
+    private LinearLayout band;
     private LinearLayout tabs;
     private LinearLayout content;
+    private LinearLayout bottomBar;
     private ScrollView scroll;
     private TextView status;
     private boolean loading;
@@ -65,32 +71,22 @@ public class MainActivity extends Activity {
         return ui.theme.accent(Math.max(0, Data.selected));
     }
 
-    /** Makes the web links of a row tappable (#598); they open in the browser. Argo's own links stay plain (Links). */
-    private TextView linked(TextView t, String s, int linkColor) {
-        List<Links.Link> links = Links.find(s);
-        if (links.isEmpty()) return t;  // only rows with a link take the touches: swipes keep working elsewhere
-        SpannableString span = new SpannableString(s);
-        for (Links.Link l : links) span.setSpan(new URLSpan(l.url), l.start, l.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        t.setText(span);
-        t.setLinkTextColor(linkColor);
-        t.setMovementMethod(LinkMovementMethod.getInstance());
-        return t;
-    }
-
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         ui = new Ui(this);
+        parts = new Parts(this, ui);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(ui.theme.palette.surface);
-        Ui.padBySystemBars(root);
 
+        band = new LinearLayout(this);
+        band.setOrientation(LinearLayout.VERTICAL);
+        band.setPadding(ui.dp(Ui.S3), ui.dp(Ui.S2), ui.dp(Ui.S2), ui.dp(Ui.S2));
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(ui.dp(Ui.S3), ui.dp(Ui.S2), ui.dp(Ui.S2), 0);
         HorizontalScrollView tabScroll = new HorizontalScrollView(this);
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabs = new LinearLayout(this);
@@ -99,21 +95,26 @@ public class MainActivity extends Activity {
         header.addView(ui.iconButton("ic_refresh", "Aggiorna", v -> load(true)), new LinearLayout.LayoutParams(ui.dp(Ui.TARGET), ui.dp(Ui.TARGET)));
         header.addView(ui.iconButton("ic_settings", "Impostazioni", v -> startActivity(new Intent(this, SettingsActivity.class))),
                 new LinearLayout.LayoutParams(ui.dp(Ui.TARGET), ui.dp(Ui.TARGET)));
-        root.addView(header);
-
-        status = ui.text("", Type.DETAIL, ui.theme.palette.onSurfaceVariant);
-        status.setPadding(ui.dp(Ui.S4), ui.dp(Ui.S1), ui.dp(Ui.S4), ui.dp(Ui.S1));
+        band.addView(header);
+        status = ui.text("", Type.DETAIL, ui.theme.palette.onSurface);
+        status.setPadding(0, 0, ui.dp(Ui.S2), 0);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        root.addView(status);
+        band.addView(status);
+        root.addView(band);
 
         scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(ui.dp(Ui.S4), ui.dp(Ui.S1), ui.dp(Ui.S4), ui.dp(Ui.S6));
+        content.setPadding(ui.dp(Ui.S3), ui.dp(Ui.S1), ui.dp(Ui.S3), ui.dp(Ui.S8));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         attachGestures();
+
+        bottomBar = new LinearLayout(this);
+        bottomBar.setBackgroundColor(ui.theme.palette.container);
+        root.addView(bottomBar);
+        Ui.padBySystemBars(root, band, bottomBar);
 
         setContentView(root);
         ui.systemBarIcons(this);  // after setContentView: the insets controller needs the window decor
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    // --- dashboard --------------------------------------------------------------------------------------------------
+    // --- screens ----------------------------------------------------------------------------------------------------
 
     private void showUpdated() {
         status.setText("Aggiornato alle " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALIAN)
@@ -188,16 +189,18 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
+        Colors.Accent a = accent();
+        band.setBackgroundColor(a.container);
+        status.setTextColor(a.onContainer);
         tabs.removeAllViews();
         for (int i = 0; i < Data.profiles.size(); i++) {
             final int index = i;
-            boolean on = i == Data.selected;
-            Colors.Accent a = ui.theme.accent(i);
-            TextView tab = on ? ui.filled(Data.profiles.get(i).displayName(), a, Ui.TARGET, v -> select(index))
-                    : ui.quiet(Data.profiles.get(i).displayName(), a, v -> select(index));
-            tab.setSelected(on);
-            tabs.addView(tab);
+            tabs.addView(ui.pill(Data.profiles.get(i).displayName(), i == Data.selected, ui.theme.accent(i), a.onContainer, v -> select(index)));
         }
+        parts.bottomBar(bottomBar, SECTIONS, ICONS, Data.section, a, index -> {
+            Data.section = index;
+            render();
+        });
         content.removeAllViews();
         if (Data.profiles.isEmpty()) {
             if (!loading) status.setText("Tira giù o premi Aggiorna per caricare il registro.");
@@ -205,15 +208,14 @@ public class MainActivity extends Activity {
         }
         Argo.Profile p = Data.profiles.get(Data.selected);
         if (!loading) showUpdated();
-        List<Cards.Card> cards = Cards.build(Data.dashboards.get(p.token), LocalDate.now());
-        for (int i = 0; i < cards.size(); i++) {
-            View card = cardView(cards.get(i));
-            if (cards.get(i).title.startsWith("Da firmare")) addSignAll((LinearLayout) card, p);
-            content.addView(card);
-            if (i == 0) {
-                View meetings = meetingsView(p);
-                if (meetings != null) content.addView(meetings);
-            }
+        Map<String, Object> dash = Data.dashboards.get(p.token);
+        LocalDate today = LocalDate.now();
+        switch (Data.section) {
+            case TODAY: showToday(p, dash, today); break;
+            case AGENDA: showAgenda(dash, today); break;
+            case GRADES: showGrades(dash, today); break;
+            case BOARD: showBoard(p, dash, today); break;
+            default: showMeetings(p); break;
         }
         scroll.scrollTo(0, 0);
     }
@@ -224,83 +226,202 @@ public class MainActivity extends Activity {
         render();
     }
 
-    private View cardView(Cards.Card card) {
+    private void go(int section) {
+        Data.section = section;
+        render();
+    }
+
+    private void addTitle(String title) {
+        content.addView(parts.heading(title, Type.SCREEN, ui.theme.palette.onSurface));
+    }
+
+    /** «Oggi»: to sign, to justify and notes, tomorrow, meetings; nothing else. */
+    private void showToday(Argo.Profile p, Map<String, Object> dash, LocalDate today) {
         Colors.Accent a = accent();
-        Colors.Palette p = ui.theme.palette;
-        LinearLayout box = ui.card();
-        TextView title = ui.text(card.title, Type.CARD_TITLE, a.accent);
-        title.setAccessibilityHeading(true);
-        box.addView(title);
-        if (card.rows.isEmpty()) {
-            TextView none = ui.text(card.empty, Type.BODY, p.onSurfaceVariant);
-            none.setPadding(0, ui.dp(Ui.S2), 0, ui.dp(Ui.S1));
-            box.addView(none);
+        Cards.Today t = Cards.today(dash, today);
+        content.addView(parts.heading(t.title, Type.HERO, ui.theme.palette.onSurface));
+        if (t.toSignTotal > 0) {
+            LinearLayout box = parts.card("Da firmare", a);
+            TextView all = signAllButton(p, dash);
+            if (all != null) box.addView(all, parts.wide(Ui.S3));
+            box.addView(parts.group(t.toSign, a), parts.wide(Ui.S3));
+            if (t.toSignTotal > t.toSign.size()) {
+                box.addView(ui.quiet("Vedi tutte in bacheca (" + t.toSignTotal + ")", a, v -> {
+                    Data.allNotices = false;
+                    go(BOARD);
+                }), parts.wide(Ui.S2));
+            }
+            addDidUp(box, t.consent);
+            content.addView(box);
         }
-        for (Cards.Row r : card.rows) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            int pad = ui.dp(Ui.S3);
-            row.setPadding(r.alert ? pad : 0, pad, r.alert ? pad : 0, r.alert ? pad : ui.dp(Ui.S1));
-            if (r.alert) row.setBackground(ui.rounded(a.container, Ui.R_ROW));
-            int main = r.alert ? a.onContainer : p.onSurface;
-            int quiet = r.alert ? a.onContainer : p.onSurfaceVariant;
-            StringBuilder head = new StringBuilder();
-            if (!r.day.isEmpty()) head.append(r.day);
-            if (!r.label.isEmpty()) head.append(head.length() > 0 ? " · " : "").append(r.label);
-            if (head.length() > 0) row.addView(ui.text(head.toString(), Type.ROW_TITLE, quiet));
-            row.addView(linked(ui.text(r.main, Type.BODY, main), r.main, a.accent));
-            if (!r.detail.isEmpty()) row.addView(linked(ui.text(r.detail, Type.DETAIL, quiet), r.detail, a.accent));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = ui.dp(Ui.S1);
-            box.addView(row, lp);
+        if (!t.attention.isEmpty()) {
+            LinearLayout box = parts.card("Da giustificare e note", a);
+            box.addView(parts.group(t.attention, a), parts.wide(Ui.S3));
+            content.addView(box);
         }
-        return box;
+        LinearLayout tomorrow = parts.card("Per " + t.when, a);
+        if (t.tomorrow.isEmpty()) tomorrow.addView(parts.muted("Niente per " + t.when + "."));
+        else tomorrow.addView(parts.group(t.tomorrow, a), parts.wide(Ui.S3));
+        content.addView(tomorrow);
+
+        Map<String, Object> data = Data.ricevimenti.get(p.token);
+        List<Cards.Meeting> mine = Cards.bookings(data, today);
+        List<Cards.Meeting> free = Cards.freeSlots(data, today);
+        Map<String, Object> parent = Cards.parent(data);
+        boolean canBook = !free.isEmpty() && parent != null;
+        if (!mine.isEmpty() || canBook) {
+            LinearLayout box = parts.card("Colloqui", a);
+            addBookings(box, p, mine);
+            if (canBook) box.addView(ui.tonal("Prenota un colloquio", a, v -> pickSlot(p, free, parent)), parts.wide(Ui.S3));
+            content.addView(box);
+        }
+        if (t.toSignTotal == 0 && t.attention.isEmpty() && mine.isEmpty()) {
+            LinearLayout quiet = new LinearLayout(this);
+            quiet.setOrientation(LinearLayout.VERTICAL);
+            quiet.setPadding(ui.dp(Ui.S1), ui.dp(Ui.S6), ui.dp(Ui.S1), 0);
+            quiet.addView(ui.text("Per oggi è tutto.", Type.CARD_TITLE, ui.theme.palette.onSurface));
+            quiet.addView(ui.text("Niente da firmare e nessun colloquio prenotato.", Type.DETAIL, ui.theme.palette.onSurfaceVariant));
+            quiet.addView(ui.quiet("Apri l'agenda", a, v -> go(AGENDA)));
+            content.addView(quiet);
+        }
+    }
+
+    private void showAgenda(Map<String, Object> dash, LocalDate today) {
+        Colors.Accent a = accent();
+        addTitle("Agenda");
+        List<Cards.AgendaDay> days = Cards.agenda(dash, today);
+        if (days.isEmpty()) content.addView(parts.muted("Nessuna verifica e nessun compito nei prossimi giorni."));
+        for (Cards.AgendaDay day : days) {
+            content.addView(parts.heading(day.title, Type.ROW_TITLE, ui.theme.palette.onSurface));
+            LinearLayout box = parts.card(null, a);
+            box.addView(parts.group(day.rows, a));
+            content.addView(box);
+        }
+    }
+
+    private void showGrades(Map<String, Object> dash, LocalDate today) {
+        Colors.Accent a = accent();
+        addTitle("Voti");
+        content.addView(parts.choice(new String[]{"Voti", "Assenze e note"}, Data.absencesTab ? 1 : 0, a, i -> {
+            Data.absencesTab = i == 1;
+            render();
+        }), parts.wide(Ui.S1));
+        if (Data.absencesTab) {
+            List<Cards.Row> rows = Cards.absences(dash, today);
+            if (rows.isEmpty()) {
+                content.addView(parts.muted("Nessuna assenza e nessuna nota negli ultimi 30 giorni."));
+                return;
+            }
+            LinearLayout box = parts.card(null, a);
+            box.addView(parts.group(rows, a));
+            content.addView(box);
+            return;
+        }
+        Cards.Grades grades = Cards.grades(dash, today);
+        if (grades.rows.isEmpty()) {
+            content.addView(parts.muted("Nessun voto negli ultimi 30 giorni."));
+            return;
+        }
+        if (!grades.average.isEmpty()) content.addView(parts.muted("Media generale " + grades.average));
+        LinearLayout box = parts.card(null, a);
+        box.addView(parts.group(grades.rows, a));
+        content.addView(box);
+    }
+
+    private void showBoard(Argo.Profile p, Map<String, Object> dash, LocalDate today) {
+        Colors.Accent a = accent();
+        List<Cards.Row> all = Cards.notices(dash, today);
+        List<Cards.Row> toSign = new ArrayList<>();
+        for (Cards.Row r : all) if (r.alert) toSign.add(r);
+        addTitle("Bacheca");
+        content.addView(parts.choice(new String[]{"Da firmare (" + toSign.size() + ")", "Tutte"}, Data.allNotices ? 1 : 0, a, i -> {
+            Data.allNotices = i == 1;
+            render();
+        }), parts.wide(Ui.S1));
+        List<Cards.Row> shown = Data.allNotices ? all : toSign;
+        if (!Data.allNotices) {
+            TextView signAll = signAllButton(p, dash);
+            if (signAll != null) content.addView(signAll, parts.wide(Ui.S3));
+        }
+        if (shown.isEmpty()) {
+            content.addView(parts.muted(Data.allNotices ? "Nessun avviso." : "Niente da firmare."));
+            return;
+        }
+        LinearLayout box = parts.card(null, a);
+        box.addView(parts.group(shown, a));
+        addDidUp(box, Cards.hasConsent(shown));
+        content.addView(box, parts.wide(Ui.S3));
+    }
+
+    private void showMeetings(Argo.Profile p) {
+        Colors.Accent a = accent();
+        LocalDate today = LocalDate.now();
+        Map<String, Object> data = Data.ricevimenti.get(p.token);
+        List<Cards.Meeting> mine = Cards.bookings(data, today);
+        List<Cards.Meeting> free = Cards.freeSlots(data, today);
+        Map<String, Object> parent = Cards.parent(data);
+        addTitle("Colloqui");
+        if (mine.isEmpty()) content.addView(parts.muted("Nessun colloquio prenotato."));
+        else {
+            content.addView(parts.heading("Prenotati", Type.ROW_TITLE, ui.theme.palette.onSurface));
+            LinearLayout box = parts.card(null, a);
+            addBookings(box, p, mine);
+            content.addView(box);
+        }
+        if (free.isEmpty() || parent == null) {
+            content.addView(parts.muted("Nessun posto libero: le prenotazioni non sono aperte."));
+            return;
+        }
+        content.addView(parts.heading("Posti liberi", Type.ROW_TITLE, ui.theme.palette.onSurface));
+        for (Map.Entry<String, List<Cards.Meeting>> teacher : Cards.byTeacher(free).entrySet()) {
+            content.addView(parts.heading(teacher.getKey(), Type.DETAIL, ui.theme.palette.onSurfaceVariant));
+            List<View> slots = new ArrayList<>();
+            for (Cards.Meeting m : teacher.getValue()) {
+                slots.add(parts.slot(m.when(), (m.max > 0 ? (m.max - m.taken) + " posti liberi" : ""), v -> confirmBooking(p, m, parent)));
+            }
+            LinearLayout box = parts.card(null, a);
+            box.addView(parts.stack(slots));
+            content.addView(box);
+        }
+    }
+
+    // --- DidUp ------------------------------------------------------------------------------------------------------
+
+    /** Adesioni (gite, pagamenti, consensi) stay in DidUp: a button opens it, when it is installed. */
+    private void addDidUp(LinearLayout box, boolean consent) {
+        Intent didup = consent ? getPackageManager().getLaunchIntentForPackage(DIDUP) : null;
+        if (didup == null) return;
+        box.addView(ui.quiet("Apri DidUp per le adesioni", accent(), v -> startActivity(didup)), parts.wide(Ui.S2));
     }
 
     // --- ricevimenti (#743): booked ones with «Annulla», «Prenota un colloquio», a confirmation before every write ----
 
-    /** The card of the ricevimenti: each booking with «Annulla», then «Prenota un colloquio» (null without data). */
-    private View meetingsView(Argo.Profile p) {
-        Map<String, Object> data = Data.ricevimenti.get(p.token);
-        if (data == null) return null;
-        LocalDate today = LocalDate.now();
-        List<Cards.Meeting> mine = Cards.bookings(data, today);
-        List<Cards.Meeting> free = Cards.freeSlots(data, today);
-        if (mine.isEmpty() && free.isEmpty()) return null;
-        LinearLayout box = (LinearLayout) cardView(new Cards.Card("Colloqui", "Nessun colloquio prenotato."));
-        if (!mine.isEmpty()) box.removeViewAt(1);
+    /** Each booking with «Annulla», or one line when there is none. */
+    private void addBookings(LinearLayout box, Argo.Profile p, List<Cards.Meeting> mine) {
+        if (mine.isEmpty()) box.addView(parts.muted("Nessun colloquio prenotato."));
         for (Cards.Meeting m : mine) {
             LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, ui.dp(Ui.S2), 0, 0);
-            TextView what = ui.text(m.describe(), Type.BODY, ui.theme.palette.onSurface);
+            row.setPadding(ui.dp(Ui.S1), ui.dp(Ui.S2), 0, 0);
+            LinearLayout what = new LinearLayout(this);
+            what.setOrientation(LinearLayout.VERTICAL);
+            what.addView(ui.text(m.when(), Type.BODY, ui.theme.palette.onSurface));
+            what.addView(ui.text(m.who(), Type.DETAIL, ui.theme.palette.onSurfaceVariant));
             row.addView(what, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            TextView cancel = ui.danger("Annulla", v -> confirm("Annullare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(),
+            row.addView(ui.danger("Annulla", v -> confirm("Annullare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(),
                     "Annulla il colloquio", "Tieni il colloquio",
-                    () -> write(p, argo -> argo.cancel(argo.sameProfile(p), m.pk), "Colloquio annullato.", "Annullamento non riuscito")));
-            row.addView(cancel);
+                    () -> write(p, argo -> argo.cancel(argo.sameProfile(p), m.pk), "Colloquio annullato.", "Annullamento non riuscito"))));
             box.addView(row);
         }
-        Map<String, Object> parent = Cards.parent(data);
-        if (!free.isEmpty() && parent != null) {
-            TextView book = ui.tonal("Prenota un colloquio", accent(), v -> pickSlot(p, free, parent));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = ui.dp(Ui.S3);
-            box.addView(book, lp);
-        }
-        return box;
     }
 
-    /** «Firma tutte (N)» at the top of the card «Da firmare», under its title: one confirmation, then every «presa
-     *  visione» of this child. */
-    private void addSignAll(LinearLayout box, Argo.Profile p) {
-        Map<String, Object> dash = Data.dashboards.get(p.token);
+    /** «Firma tutte (N)»: one confirmation, then every «presa visione» of this child; null when there is none. */
+    private TextView signAllButton(Argo.Profile p, Map<String, Object> dash) {
         List<Cards.Unread> unread = Cards.unread(dash);
-        if (unread.isEmpty()) return;
+        if (unread.isEmpty()) return null;
         Object pk = dash.get("pk");
         String scheda = pk == null ? "" : pk.toString();
-        TextView all = ui.filled("Firma tutte le prese visione (" + unread.size() + ")", accent(), 56,
+        return ui.filled("Firma tutte le prese visione (" + unread.size() + ")", accent(), 56,
                 v -> confirm("Firmare " + unread.size() + " prese visione?",
                         "Per " + p.displayName() + ". Le adesioni (gite, pagamenti, consensi) restano da confermare una per una in DidUp.",
                         "Firma " + unread.size(), "Non firmare", () -> write(p, argo -> {
@@ -310,9 +431,6 @@ public class MainActivity extends Activity {
                                 argo.acknowledge(fresh, scheda, n.pk);
                             }
                         }, unread.size() + " prese visione firmate.", "Firma non riuscita")));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, ui.dp(Ui.S3), 0, ui.dp(Ui.S1));
-        box.addView(all, 1, lp);
     }
 
     /** One tap on a free slot, then the confirmation that names it. */
@@ -322,11 +440,13 @@ public class MainActivity extends Activity {
             Cards.Meeting m = free.get(i);
             items[i] = m.describe() + (m.max > 0 ? " · liberi " + (m.max - m.taken) : "");
         }
-        new AlertDialog.Builder(this).setTitle("Prenota per " + p.displayName()).setItems(items, (d, i) -> {
-            Cards.Meeting m = free.get(i);
-            confirm("Prenotare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(), "Prenota", "Non prenotare",
-                    () -> write(p, argo -> argo.book(argo.sameProfile(p), m.pk, parent), "Colloquio prenotato.", "Prenotazione non riuscita"));
-        }).setNegativeButton("Chiudi", null).show();
+        new AlertDialog.Builder(this).setTitle("Prenota per " + p.displayName())
+                .setItems(items, (d, i) -> confirmBooking(p, free.get(i), parent)).setNegativeButton("Chiudi", null).show();
+    }
+
+    private void confirmBooking(Argo.Profile p, Cards.Meeting m, Map<String, Object> parent) {
+        confirm("Prenotare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(), "Prenota", "Non prenotare",
+                () -> write(p, argo -> argo.book(argo.sameProfile(p), m.pk, parent), "Colloquio prenotato.", "Prenotazione non riuscita"));
     }
 
     private void confirm(String title, String message, String yes, String no, Runnable action) {
