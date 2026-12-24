@@ -40,7 +40,7 @@ public final class Argo {
     static final String API_VERSION = "4.1.0";
     static final String FIRST_UPDATE = "2000-01-01 00:00:00.000";
     public static final Set<String> KNOWN_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load",
-            "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione"));
+            "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione"));
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -329,6 +329,14 @@ public final class Argo {
     /** Cancels a booked ricevimento (a write, lpaladini1980/paladia#743) by the booking's pk. Throws when Argo says no. */
     public void cancel(Profile p, String pkPrenotazione) throws IOException {
         written("Annullamento", api("POST", "ricevimento/eliminaprenotazione", p, "{\"pkPrenotazione\":" + Json.quote(pkPrenotazione) + "}"));
+    }
+
+    /** Signs a notice for reading, «presa visione» (a write, lpaladini1980/paladia#746): the body DidUp sends, captured
+     *  2026-12-24 with presaVisione "S". prgMessaggio is the notice's pk in the dashboard's bacheca, pkScheda the
+     *  dashboard's pk. Consents (adesioni) are not sent: their value is not captured yet. */
+    public void acknowledge(Profile p, String pkScheda, String prgMessaggio) throws IOException {
+        String body = "{\"prgMessaggio\":" + Json.quote(prgMessaggio) + ",\"presaVisione\":\"S\",\"pkScheda\":" + Json.quote(pkScheda) + "}";
+        written("Presa visione", api("POST", "famiglia/presavisioneadesione", p, body));
     }
 
     /** After a fresh login, the profile of the same child as `old` (same school code and name); throws when gone. */

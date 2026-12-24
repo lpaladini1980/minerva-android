@@ -174,6 +174,19 @@ public final class Cards {
         return card;
     }
 
+    /** The pks of the notices waiting only for a «presa visione» (pvRichiesta and not yet isPresaVisione), the ones
+     *  «Firma tutte» signs (lpaladini1980/paladia#746). Consents are left to DidUp. */
+    public static List<String> unread(Map<String, Object> dashboard) {
+        List<String> out = new ArrayList<>();
+        if (dashboard == null) return out;
+        for (Object o : Json.list(dashboard, "bacheca")) {
+            Map<String, Object> n = Json.obj(o);
+            String pk = Json.str(n, "pk");
+            if (!pk.isEmpty() && Report.flag(n.get("pvRichiesta")) && !Report.flag(n.get("isPresaVisione"))) out.add(pk);
+        }
+        return out;
+    }
+
     /** A ricevimento: a booked one (pk = the booking's pk) or a free slot (pk = the slot's pk). */
     public static final class Meeting {
         public final String pk, date, teacher, time, place;
@@ -356,7 +369,7 @@ public final class Cards {
             if (r.alert) toSign.add(r);
         }
         int total = toSign.size();
-        Card sign = new Card(total > 0 ? "Da firmare nell'app DidUp (" + total + ")" : "Da firmare nell'app DidUp", "");
+        Card sign = new Card(total > 0 ? "Da firmare (" + total + ")" : "Da firmare", "");
         int cap = 8;
         for (int k = 0; k < total && k < cap; k++) sign.rows.add(toSign.get(k));
         if (total > cap) sign.rows.add(new Row("", "", "…e altri " + (total - cap) + " da firmare in DidUp", "", false));

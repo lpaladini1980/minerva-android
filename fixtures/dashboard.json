@@ -26,9 +26,9 @@
           {"datGiorno": "2026-10-07", "desAnnotazioni": "Nota interna del docente", "docente": "(Prof. NERI PAOLO)", "oraInizio": "", "oraFine": "", "flgVisibileFamiglia": "N"}
         ],
         "bacheca": [
-          {"data": "2026-10-01", "messaggio": "Uscita didattica al museo", "autore": "Dirigente", "categoria": "Circolari", "pvRichiesta": true, "isPresaVisione": false,
+          {"pk": "MSG1", "data": "2026-10-01", "messaggio": "Uscita didattica al museo", "autore": "Dirigente", "categoria": "Circolari", "pvRichiesta": true, "isPresaVisione": false,
            "adRichiesta": true, "isPresaAdesioneConfermata": false, "dataScadenza": "2026-10-10", "listaAllegati": []},
-          {"data": "2026-09-20", "messaggio": "Orario\ndefinitivo  \n\nF.to", "autore": "Segreteria", "categoria": "", "pvRichiesta": true, "isPresaVisione": true,
+          {"pk": "MSG2", "data": "2026-09-20", "messaggio": "Orario\ndefinitivo  \n\nF.to", "autore": "Segreteria", "categoria": "", "pvRichiesta": true, "isPresaVisione": true,
            "adRichiesta": false, "isPresaAdesioneConfermata": false, "dataScadenza": null, "listaAllegati": []},
           {"data": "2026-09-14", "messaggio": "Informativa progetto lettura", "autore": "Segreteria", "categoria": "news", "pvRichiesta": true, "isPresaVisione": true,
            "adRichiesta": false, "isPresaAdesioneConfermata": false, "dataScadenza": "2027-08-31", "listaAllegati": []}

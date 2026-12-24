@@ -235,7 +235,9 @@ public class MainActivity extends Activity {
                 .format(new java.util.Date(Data.loadedAt)));
         List<Cards.Card> cards = Cards.build(Data.dashboards.get(p.token), LocalDate.now());
         for (int i = 0; i < cards.size(); i++) {
-            content.addView(cardView(cards.get(i)));
+            View card = cardView(cards.get(i));
+            if (cards.get(i).title.startsWith("Da firmare")) addSignAll((LinearLayout) card, p);
+            content.addView(card);
             if (i == 0) {
                 View meetings = meetingsView(p);
                 if (meetings != null) content.addView(meetings);
@@ -318,6 +320,26 @@ public class MainActivity extends Activity {
             box.addView(book, lp);
         }
         return box;
+    }
+
+    /** «Firma tutte (N)» under the card «Da firmare»: one confirmation, then every «presa visione» of this child. */
+    private void addSignAll(LinearLayout box, Argo.Profile p) {
+        Map<String, Object> dash = Data.dashboards.get(p.token);
+        List<String> unread = Cards.unread(dash);
+        if (unread.isEmpty()) return;
+        Object pk = dash.get("pk");
+        String scheda = pk == null ? "" : pk.toString();
+        Button all = new Button(this);
+        all.setText("Firma tutte le prese visione (" + unread.size() + ")");
+        all.setOnClickListener(v -> confirm("Firmare " + unread.size() + " prese visione?",
+                "Per " + p.displayName() + ". Le adesioni (gite, pagamenti, consensi) restano da confermare una per una in DidUp.",
+                "Firma tutte", () -> write(p, argo -> {
+                    Argo.Profile fresh = argo.sameProfile(p);
+                    for (String message : unread) argo.acknowledge(fresh, scheda, message);
+                }, unread.size() + " prese visione firmate.")));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(8), 0, 0);
+        box.addView(all, lp);
     }
 
     /** One tap on a free slot, then the confirmation that names it. */
