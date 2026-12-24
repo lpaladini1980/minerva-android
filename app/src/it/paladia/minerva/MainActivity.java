@@ -2,6 +2,7 @@ package it.paladia.minerva;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.GestureDetector;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 import it.paladia.minerva.core.Argo;
 import it.paladia.minerva.core.Cards;
@@ -273,7 +275,8 @@ public class MainActivity extends Activity {
         boolean canBook = !free.isEmpty() && parent != null;
         if (!mine.isEmpty() || canBook) {
             LinearLayout box = parts.card("Colloqui", a);
-            addBookings(box, p, mine);
+            if (mine.isEmpty()) box.addView(parts.muted("Nessun colloquio prenotato."));
+            for (Cards.Meeting m : mine) box.addView(parts.tile(bookingRow(p, m), Ui.S2));
             if (canBook) box.addView(ui.tonal("Prenota un colloquio", a, v -> pickSlot(p, free, parent)), parts.wide(Ui.S3));
             content.addView(box);
         }
@@ -372,25 +375,18 @@ public class MainActivity extends Activity {
         if (mine.isEmpty()) content.addView(parts.muted("Nessun colloquio prenotato."));
         else {
             content.addView(parts.heading("Prenotati", Type.ROW_TITLE, ui.theme.palette.onSurface));
-            LinearLayout box = parts.card(null, a);
-            addBookings(box, p, mine);
-            content.addView(box);
+            for (Cards.Meeting m : mine) {
+                LinearLayout card = parts.card(null, a);
+                card.addView(parts.tile(bookingRow(p, m), 0));
+                content.addView(card);
+            }
         }
         if (free.isEmpty() || parent == null) {
             content.addView(parts.muted("Nessun posto libero: le prenotazioni non sono aperte."));
             return;
         }
         content.addView(parts.heading("Posti liberi", Type.ROW_TITLE, ui.theme.palette.onSurface));
-        for (Map.Entry<String, List<Cards.Meeting>> teacher : Cards.byTeacher(free).entrySet()) {
-            content.addView(parts.heading(teacher.getKey(), Type.DETAIL, ui.theme.palette.onSurfaceVariant));
-            List<View> slots = new ArrayList<>();
-            for (Cards.Meeting m : teacher.getValue()) {
-                slots.add(parts.slot(m.when(), (m.max > 0 ? (m.max - m.taken) + " posti liberi" : ""), v -> confirmBooking(p, m, parent)));
-            }
-            LinearLayout box = parts.card(null, a);
-            box.addView(parts.stack(slots));
-            content.addView(box);
-        }
+        addFreeSlots(content, free, m -> confirmBooking(p, m, parent));
     }
 
     // --- DidUp ------------------------------------------------------------------------------------------------------
@@ -404,22 +400,32 @@ public class MainActivity extends Activity {
 
     // --- ricevimenti (#743): booked ones with «Annulla», «Prenota un colloquio», a confirmation before every write ----
 
-    /** Each booking with «Annulla», or one line when there is none. */
-    private void addBookings(LinearLayout box, Argo.Profile p, List<Cards.Meeting> mine) {
-        if (mine.isEmpty()) box.addView(parts.muted("Nessun colloquio prenotato."));
-        for (Cards.Meeting m : mine) {
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(ui.dp(Ui.S1), ui.dp(Ui.S2), 0, 0);
-            LinearLayout what = new LinearLayout(this);
-            what.setOrientation(LinearLayout.VERTICAL);
-            what.addView(ui.text(m.when(), Type.BODY, ui.theme.palette.onSurface));
-            what.addView(ui.text(m.who(), Type.DETAIL, ui.theme.palette.onSurfaceVariant));
-            row.addView(what, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            row.addView(ui.danger("Annulla", v -> confirm("Annullare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(),
-                    "Annulla il colloquio", "Tieni il colloquio",
-                    () -> write(p, argo -> argo.cancel(argo.sameProfile(p), m.pk), "Colloquio annullato.", "Annullamento non riuscito"))));
-            box.addView(row);
+    /** One booking: day, time, teacher and place, with «Annulla» at the end. */
+    private LinearLayout bookingRow(Argo.Profile p, Cards.Meeting m) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout what = new LinearLayout(this);
+        what.setOrientation(LinearLayout.VERTICAL);
+        what.addView(ui.text(m.when(), Type.BODY, ui.theme.palette.onSurface));
+        what.addView(ui.text(m.who(), Type.DETAIL, ui.theme.palette.onSurfaceVariant));
+        row.addView(what, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(ui.danger("Annulla", v -> confirm("Annullare il colloquio?", "Per " + p.displayName() + "\n" + m.describe(),
+                "Annulla il colloquio", "Tieni il colloquio",
+                () -> write(p, argo -> argo.cancel(argo.sameProfile(p), m.pk), "Colloquio annullato.", "Annullamento non riuscito"))));
+        return row;
+    }
+
+    /** The free slots: one card per teacher, one tile per slot; a tap hands the slot to «pick». */
+    private void addFreeSlots(LinearLayout into, List<Cards.Meeting> free, Consumer<Cards.Meeting> pick) {
+        for (Map.Entry<String, List<Cards.Meeting>> teacher : Cards.byTeacher(free).entrySet()) {
+            List<View> slots = new ArrayList<>();
+            for (Cards.Meeting m : teacher.getValue()) {
+                int left = m.max - m.taken;
+                String seats = m.max <= 0 ? "" : left == 1 ? "1 posto libero" : left + " posti liberi";
+                String second = m.place.isEmpty() ? seats : seats.isEmpty() ? m.place : m.place + " · " + seats;
+                slots.add(parts.slot(m.when(), second, v -> pick.accept(m)));
+            }
+            into.addView(parts.teacherCard(teacher.getKey(), slots));
         }
     }
 
@@ -441,15 +447,30 @@ public class MainActivity extends Activity {
                         }, unread.size() + " prese visione firmate.", "Firma non riuscita")));
     }
 
-    /** One tap on a free slot, then the confirmation that names it. */
+    /** The free slots in a full-screen view, grouped by teacher like «Colloqui»; a tap closes it and asks to confirm. */
     private void pickSlot(Argo.Profile p, List<Cards.Meeting> free, Map<String, Object> parent) {
-        String[] items = new String[free.size()];
-        for (int i = 0; i < items.length; i++) {
-            Cards.Meeting m = free.get(i);
-            items[i] = m.describe() + (m.max > 0 ? " · liberi " + (m.max - m.taken) : "");
-        }
-        new AlertDialog.Builder(this).setTitle("Prenota per " + p.displayName())
-                .setItems(items, (d, i) -> confirmBooking(p, free.get(i), parent)).setNegativeButton("Chiudi", null).show();
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(ui.theme.palette.surface);
+        Ui.padBySystemBars(root);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(ui.dp(Ui.S4), 0, ui.dp(Ui.S4), ui.dp(Ui.S4));
+        list.addView(parts.heading("Prenota per " + p.displayName(), Type.SCREEN, ui.theme.palette.onSurface));
+        addFreeSlots(list, free, m -> {
+            dialog.dismiss();
+            confirmBooking(p, m, parent);
+        });
+        ScrollView scrolling = new ScrollView(this);
+        scrolling.addView(list);
+        root.addView(scrolling, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        LinearLayout.LayoutParams close = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        close.setMargins(ui.dp(Ui.S4), ui.dp(Ui.S2), ui.dp(Ui.S4), ui.dp(Ui.S2));
+        root.addView(ui.quiet("Chiudi", accent(), v -> dialog.dismiss()), close);
+        dialog.setContentView(root);
+        dialog.show();
+        dialog.getWindow().setLayout(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT);
     }
 
     private void confirmBooking(Argo.Profile p, Cards.Meeting m, Map<String, Object> parent) {
