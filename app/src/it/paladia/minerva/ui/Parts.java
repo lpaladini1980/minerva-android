@@ -214,13 +214,6 @@ public final class Parts {
         return stack(views, fills);
     }
 
-    /** The same for views of a kind of its own (free slots); tapping one runs its click listener. */
-    public LinearLayout stack(List<View> views) {
-        List<Integer> fills = new ArrayList<>();
-        for (int i = 0; i < views.size(); i++) fills.add(ui.theme.palette.containerHigh);
-        return stack(views, fills);
-    }
-
     private LinearLayout stack(List<View> views, List<Integer> fills) {
         LinearLayout box = column();
         float outer = ui.dp(Ui.R_GROUP_OUTER), inner = ui.dp(Ui.R_GROUP_INNER);
@@ -240,16 +233,39 @@ public final class Parts {
         return box;
     }
 
-    /** A free slot or a booking: two lines, tappable when a listener is given. */
+    /** A block of its own: rounded, on a tone apart from the card, with a gap above it, so it cannot melt into its neighbours. */
+    public View tile(View v, int topDp) {
+        v.setBackground(ui.pressable(ui.rounded(ui.theme.palette.containerHigh, Ui.R_GROUP_OUTER)));
+        v.setMinimumHeight(ui.dp(TILE));
+        v.setPadding(ui.dp(Ui.S4), ui.dp(Ui.S3), ui.dp(Ui.S4), ui.dp(Ui.S3));
+        v.setLayoutParams(wide(topDp));
+        return v;
+    }
+
+    /** One teacher: a card with the name on top and one tile per free slot. */
+    public LinearLayout teacherCard(String teacher, List<View> slots) {
+        LinearLayout box = ui.card();
+        box.addView(heading(teacher, Type.ROW_TITLE, ui.theme.palette.onSurface));
+        for (View slot : slots) box.addView(tile(slot, Ui.S2));
+        return box;
+    }
+
+    /** A free slot: day and time on top, place and free seats under, a chevron at the end; tap to book. */
     public View slot(String first, String second, View.OnClickListener click) {
-        LinearLayout row = column();
-        row.addView(ui.text(first, Type.BODY, ui.theme.palette.onSurface));
-        if (!second.isEmpty()) row.addView(ui.text(second, Type.DETAIL, ui.theme.palette.onSurfaceVariant));
-        if (click != null) {
-            row.setOnClickListener(click);
-            row.setClickable(true);
-            row.setFocusable(true);
-        }
+        Colors.Palette p = ui.theme.palette;
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout text = column();
+        text.addView(ui.text(first, Type.BODY, p.onSurface));
+        if (!second.isEmpty()) text.addView(ui.text(second, Type.DETAIL, p.onSurfaceVariant));
+        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView chevron = ui.text("›", Type.CARD_TITLE, p.onSurfaceVariant);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(chevron);
+        row.setContentDescription(first + (second.isEmpty() ? "" : ", " + second));
+        row.setOnClickListener(click);
+        row.setClickable(true);
+        row.setFocusable(true);
         return row;
     }
 
