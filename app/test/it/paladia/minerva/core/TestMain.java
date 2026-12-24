@@ -48,6 +48,7 @@ public final class TestMain {
         testCompletedLogin();
         testCards();
         testColloqui();
+        testMeetingGroups();
         testBookAndCancel();
         testAcknowledge();
         testLinks();
@@ -111,19 +112,9 @@ public final class TestMain {
 
     static void testColloqui() throws IOException {
         Map<String, Object> data = Json.obj(Json.obj(Json.parse(fixture("ricevimenti.json"))), "data");
-        Cards.Card card = Cards.colloquiCard(data, LocalDate.of(2026, 10, 5));
-        equal(1, card.rows.size(), "colloqui rows");
-        Cards.Row r = card.rows.get(0);
-        equal("Anna Rossi", r.label, "colloqui teacher");
-        equal("Colloquio", r.main, "colloqui main");
-        equal("15:00-17:00 · Sede", r.detail, "colloqui detail");
-        equal(0, Cards.colloquiCard(data, LocalDate.of(2026, 10, 20)).rows.size(), "colloqui past dropped");
-        equal(0, Cards.colloquiCard(null, LocalDate.of(2026, 10, 5)).rows.size(), "colloqui null safe");
-        Map<String, Object> dash = Argo.unwrapDashboard(Json.parse(fixture("dashboard.json")));
-        List<Cards.Card> cards = Cards.build(dash, data, LocalDate.of(2026, 10, 5));
-        equal("Colloqui prenotati", cards.get(1).title, "colloqui card after Per domani");
-
         LocalDate today = LocalDate.of(2026, 10, 5);
+        equal(0, Cards.bookings(null, today).size(), "no ricevimenti, no bookings");
+        equal(0, Cards.bookings(data, LocalDate.of(2026, 10, 20)).size(), "past bookings dropped");
         List<Cards.Meeting> mine = Cards.bookings(data, today);
         equal(1, mine.size(), "one booking: the one with flgAnnullato is left out");
         equal("PREN1", mine.get(0).pk, "booking keeps its pk, to cancel it");
@@ -215,45 +206,91 @@ public final class TestMain {
         check(sent.isEmpty(), "nothing sent for refused calls");
     }
 
-    static List<String> titles(List<Cards.Card> cards) {
+    static String joined(List<Cards.Row> rows) {
         List<String> t = new ArrayList<>();
-        for (Cards.Card c : cards) t.add(c.title);
-        return t;
+        for (Cards.Row r : rows) t.add(r.main);
+        return String.join("|", t);
     }
 
     static void testCards() throws IOException {
-        // Same fixture plus a task due today: it must show up in neither "Per domani" nor the following days.
+        // Same fixture plus a task due today: it must show up in neither «Oggi» nor the agenda.
         String withToday = fixture("dashboard.json").replace("\"dataConsegna\": \"2026-10-07\"}",
                 "\"dataConsegna\": \"2026-10-07\"}, {\"compito\": \"Ripassare le formule\", \"dataConsegna\": \"2026-10-05\"}");
         Map<String, Object> d = Argo.unwrapDashboard(Json.parse(withToday));
-        List<Cards.Card> cards = Cards.build(d, LocalDate.of(2026, 10, 5));  // Monday
-        equal(Arrays.asList("Per domani (mar 6/10)", "Verifiche e interrogazioni", "Compiti dei prossimi giorni", "Voti",
-                "Da firmare (1)", "Assenze e note"), titles(cards), "card titles");
+        LocalDate monday = LocalDate.of(2026, 10, 5);
         equal(1, Cards.unread(d).size(), "only the unread notice is signed");
         equal("MSG1", Cards.unread(d).get(0).pk, "unread notice pk");
         equal("ATT1", Cards.unread(d).get(0).attachment, "its first attachment, downloaded before signing");
-        Cards.Row tomorrow = cards.get(0).rows.get(0);
-        equal("Italiano", tomorrow.label, "tomorrow subject");
-        equal("Leggere il capitolo 3", tomorrow.main, "tomorrow task");
-        equal("(Prof.ssa BIANCHI ANNA) · assegnati lun 5/10", tomorrow.detail, "tomorrow detail");
-        equal(2, cards.get(1).rows.size(), "tests count (hidden reminder left out)");
-        equal("Interrogazione di storia", cards.get(1).rows.get(0).main, "test text");
-        equal("ore 09:00-10:00 · (Prof. NERI PAOLO)", cards.get(1).rows.get(0).detail, "test hours");
-        equal(1, cards.get(2).rows.size(), "rest of the week without tomorrow");
-        equal("Media generale 7,25", cards.get(3).rows.get(0).main, "average first");
-        equal("6½", cards.get(3).rows.get(1).main, "newest grade first");
         equal("2026-10-10", Cards.noticeDeadline(new Report.Item("2026-10-01", "notices", "X", "Avviso (deadline 2026-10-10)")), "deadline parsed");
         equal("", Cards.noticeDeadline(new Report.Item("2026-10-01", "notices", "X", "Avviso senza scadenza")), "no deadline");
-        Cards.Row sign = cards.get(4).rows.get(0);
+        equal("Prof.ssa Bianchi Anna", Cards.teacherName("(Prof.ssa BIANCHI ANNA)"), "teacher names are title-cased without brackets");
+
+        Cards.Today today = Cards.today(d, monday);
+        equal("Domani, martedì 6", today.title, "Oggi title");
+        equal("domani", today.when, "Oggi: tomorrow");
+        equal(1, today.toSignTotal, "one notice to sign");
+        check(today.consent, "the notice to sign is also an adesione");
+        Cards.Row sign = today.toSign.get(0);
         equal("Uscita didattica al museo - Dirigente", sign.main, "to sign text");
         equal("entro sab 10/10 · presa visione · adesione", sign.detail, "to sign tags");
         check(sign.alert, "to sign is an alert");
-        equal("Nota", cards.get(5).rows.get(0).label, "note first (newest)");
-        equal(3, cards.get(5).rows.size(), "absences and notes");
+        equal(2, today.attention.size(), "absence to justify and note, read-only");
+        equal(Cards.NOTE, today.attention.get(0).label, "note first");
+        equal("Interrogazione di storia|Leggere il capitolo 3", joined(today.tomorrow), "tomorrow: tests first, then homework");
+        equal("Interrogazione · 09:00-10:00", today.tomorrow.get(0).chip, "test chip with its hours");
+        equal("Prof. Neri Paolo", today.tomorrow.get(0).detail, "test teacher");
+        equal("Italiano", today.tomorrow.get(1).label, "tomorrow subject");
+        equal("Prof.ssa Bianchi Anna · assegnati lun 5/10", today.tomorrow.get(1).detail, "tomorrow detail");
 
-        List<Cards.Card> quiet = Cards.build(new LinkedHashMap<>(), LocalDate.of(2026, 10, 9));  // Friday, empty register
-        equal(Arrays.asList("Per lunedì (lun 12/10)"), titles(quiet), "only Tomorrow when empty, Friday looks at Monday");
-        equal("Niente da consegnare", quiet.get(0).empty, "empty text");
+        Cards.Today friday = Cards.today(new LinkedHashMap<>(), LocalDate.of(2026, 10, 9));
+        equal("Lunedì 12", friday.title, "Friday looks at Monday");
+        equal("lunedì", friday.when, "Oggi: Monday");
+        equal(0, friday.toSignTotal + friday.attention.size() + friday.tomorrow.size(), "an empty register has nothing to do");
+
+        List<Cards.AgendaDay> agenda = Cards.agenda(d, monday);
+        equal(3, agenda.size(), "agenda days from tomorrow");
+        equal("Domani, martedì 6", agenda.get(0).title, "agenda first day");
+        equal("Interrogazione di storia|Leggere il capitolo 3", joined(agenda.get(0).rows), "agenda: tests before homework");
+        equal("Mercoledì 7", agenda.get(1).title, "agenda second day");
+        equal("Esercizi 4-10 pag. 120", agenda.get(1).rows.get(0).main, "agenda homework");
+        equal("Venerdì 9", agenda.get(2).title, "agenda third day");
+        equal("Verifica", agenda.get(2).rows.get(0).chip, "agenda test without hours");
+        equal(0, Cards.agenda(new LinkedHashMap<>(), monday).size(), "empty agenda");
+
+        Cards.Grades grades = Cards.grades(d, monday);
+        equal("7,25", grades.average, "general average");
+        equal(3, grades.rows.size(), "grades of the last 30 days");
+        Cards.Row newest = grades.rows.get(0);
+        equal("6½", newest.value, "newest grade first");
+        equal("Storia", newest.label, "grade subject");
+        equal("Voto", newest.main, "grade without a test name");
+        equal("Prof. Neri Paolo", newest.detail, "grade teacher");
+        equal("Studiare le date", newest.comment, "grade comment");
+        equal("Verifica frazioni", grades.rows.get(1).main, "grade test name");
+        equal("", Cards.grades(new LinkedHashMap<>(), monday).average, "no average without grades");
+
+        List<Cards.Row> absences = Cards.absences(d, monday);
+        equal(3, absences.size(), "absences and notes");
+        equal(Cards.NOTE, absences.get(0).label, "note first");
+        equal("Assenza; da giustificare", absences.get(1).detail, "absence to justify");
+        check(absences.get(1).alert && !absences.get(2).alert, "only the absence to justify is an alert");
+
+        List<Cards.Row> notices = Cards.notices(d, monday);
+        equal(3, notices.size(), "every notice of the year");
+        equal("Uscita didattica al museo - Dirigente", notices.get(0).main, "notice with the soonest deadline first");
+        check(Cards.hasConsent(notices) && !Cards.hasConsent(notices.subList(1, 3)), "adesione detected");
+    }
+
+    static void testMeetingGroups() {
+        Cards.Meeting b2 = new Cards.Meeting("B2", "2026-10-21T00:00:00", "Bianchi Luca", "10:00-10:10", "", 0, 2);
+        Cards.Meeting b1 = new Cards.Meeting("B1", "2026-10-14T00:00:00", "Bianchi Luca", "10:00-10:10", "", 0, 2);
+        Cards.Meeting a1 = new Cards.Meeting("A1", "2026-10-30T00:00:00", "Alberti Sara", "11:00-11:10", "", 0, 2);
+        Map<String, List<Cards.Meeting>> groups = Cards.byTeacher(Arrays.asList(b2, a1, b1));
+        equal("[Alberti Sara, Bianchi Luca]", groups.keySet().toString(), "teachers in alphabetical order");
+        equal("B1", groups.get("Bianchi Luca").get(0).pk, "a teacher's slots by date");
+        equal("mer 14/10, 10:00-10:10", b1.when(), "slot line");
+        equal("Bianchi Luca", b1.who(), "slot teacher without a place");
+        equal(2, groups.get("Bianchi Luca").size(), "a teacher's slots stay together");
     }
 
     static void testCompletedLogin() throws IOException {

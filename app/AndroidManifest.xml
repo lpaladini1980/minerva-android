@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="it.paladia.minerva"
-    android:versionCode="12"
-    android:versionName="0.8.0">
+    android:versionCode="13"
+    android:versionName="0.9.0">
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Package visibility (Android 11+): the button «Apri DidUp» only appears when DidUp is installed. -->
+    <queries>
+        <package android:name="it.argosoft.didup.famiglia.new" />
+    </queries>
 
     <!-- allowBackup off: settings hold the encrypted Argo password. No cleartext traffic: Argo is HTTPS only. -->
     <application
