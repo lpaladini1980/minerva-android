@@ -51,6 +51,8 @@ public final class TestMain {
         testBookAndCancel();
         testAcknowledge();
         testLinks();
+        testColors();
+        testMessages();
         System.out.println(checks + " checks, " + failures + " failures");
         if (failures > 0) System.exit(1);
     }
@@ -380,5 +382,48 @@ public final class TestMain {
         equal("https://it.wikipedia.org/wiki/Prato_(Italia)", Links.find("(vedi https://it.wikipedia.org/wiki/Prato_(Italia))").get(0).url,
                 "closing bracket of the link kept, of the sentence dropped");
         equal(0, Links.find(null).size(), "null text");
+    }
+
+    static void testColors() {
+        for (boolean dark : new boolean[]{false, true}) {
+            String mode = dark ? " dark" : " light";
+            Colors.Palette p = Colors.fixedPalette(dark);
+            for (int bg : new int[]{p.surface, p.container, p.containerHigh}) {
+                atLeast(p.onSurface, bg, "text on surface" + mode);
+                atLeast(p.onSurfaceVariant, bg, "detail text on surface" + mode);
+            }
+            atLeast(p.onErrorContainer, p.errorContainer, "text on error container" + mode);
+            for (int child = 0; child < 4; child++) {
+                Colors.Accent a = Colors.fixedAccent(child, dark);
+                String who = " of child " + child + mode;
+                atLeast(a.onAccent, a.accent, "label on accent" + who);
+                atLeast(a.onContainer, a.container, "text on accent container" + who);
+                atLeast(a.accent, p.container, "accent text on card" + who);
+                atLeast(a.accent, p.surface, "accent text on window" + who);
+            }
+        }
+        equal(21.0, Math.round(Colors.contrast(0xFF000000, 0xFFFFFFFF) * 10) / 10.0, "black on white");
+        equal(0f, Colors.hue(0xFFFF0000), "hue of red");
+        equal(120f, Colors.hue(0xFF00FF00), "hue of green");
+        check(Colors.tellApart(0xFF006A60, 0xFF8B5000), "teal and orange tell apart");
+        check(!Colors.tellApart(0xFF006A60, 0xFF00695C), "two teals look alike");
+        check(!Colors.tellApart(0xFF808080, 0xFF8B5000), "a grey wallpaper colour gives the fixed pair");
+        check(!Colors.tellApart(0xFFFF0000, 0xFFFF0060), "red and crimson are under 40 degrees");
+        check(Colors.tellApart(0xFFFF0050, 0xFF00C8FF), "red and cyan tell apart");
+        check(!Colors.tellApart(0xFFFF2000, 0xFFFF0028), "hue gap wraps around 360");
+    }
+
+    static void atLeast(int fg, int bg, String what) {
+        double got = Colors.contrast(fg, bg);
+        check(got >= 4.5, "contrast of " + what + ": " + got);
+    }
+
+    static void testMessages() {
+        equal("Non riesco a raggiungere DidUp: controlla la connessione.", Messages.reason(new java.net.UnknownHostException("host")), "no network");
+        equal("DidUp non accetta utente o password.", Messages.reason(new Argo.ArgoException("SSO login failed: wrong credentials (HTTP 200)")), "wrong password");
+        equal("DidUp non risponde in questo momento.", Messages.reason(new Argo.ArgoException("GET profilo: HTTP 503")), "server error");
+        equal("DidUp ha rifiutato la richiesta.", Messages.reason(new Argo.ArgoException("Prenotazione non riuscita: posti esauriti")), "refused write");
+        equal("DidUp ha risposto in un modo che Minerva non conosce. Riprova più tardi.", Messages.reason(new IllegalStateException("x")), "unknown answer");
+        check(!Messages.reason(new Argo.ArgoException("secret-token-123 HTTP 200")).contains("secret"), "exception text never shown");
     }
 }
