@@ -50,6 +50,26 @@
     "prenotazioni": [
       {
         "operazione": "I",
+        "datEvento": "2026-10-06",
+        "prenotazione": {
+          "pk": "PREN0",
+          "datPrenotazione": "2026-10-06",
+          "orarioPrenotazione": "13:41",
+          "numPrenotazione": 0,
+          "numMax": 6,
+          "flgAnnullato": "E"
+        },
+        "disponibilita": {
+          "pk": "SLOT3",
+          "datDisponibilita": "2026-10-15",
+          "ora_Inizio": "12:00",
+          "ora_Fine": "13:00",
+          "desLuogoRicevimento": "Sede"
+        },
+        "docente": {"pk": "D3", "desNome": "Carla", "desCognome": "Verdi"}
+      },
+      {
+        "operazione": "I",
         "datEvento": "2026-10-14",
         "prenotazione": {
           "pk": "PREN1",

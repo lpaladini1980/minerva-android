@@ -245,9 +245,12 @@ public final class Cards {
         return people.isEmpty() ? null : Json.obj(people.get(0));
     }
 
-    /** A booking Argo lists as deleted ("operazione": "D"); "I" is a live one. */
+    /** A cancelled booking: Argo keeps it in the list with "operazione": "I" and marks it in the booking itself with
+     *  "flgAnnullato" (seen "E" after a cancellation in DidUp, 2026-12-24); a live booking has no such flag.
+     *  "operazione": "D" counts as cancelled too. */
     private static boolean cancelled(Map<String, Object> pren) {
-        return "D".equals(Json.str(pren, "operazione"));
+        String flag = Json.str(Json.obj(pren, "prenotazione"), "flgAnnullato");
+        return "D".equals(Json.str(pren, "operazione")) || !(flag.isEmpty() || "N".equals(flag));
     }
 
     private static String teacherOf(Map<String, Object> doc) {
