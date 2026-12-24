@@ -1,12 +1,14 @@
 # minerva-android: rules for every session
 
-Minerva for Android: the unofficial, **read-only** Argo DidUp Famiglia app (plain Java, no Gradle, no AndroidX).
+Minerva for Android: the unofficial Argo DidUp Famiglia app (plain Java, no Gradle, no AndroidX).
 Developed by the `pl-dev-minerva` agent, which lives in Paladia (the workspace hub, Paladia#135) with every other
 agent and skill; this repository is cloned in `Paladia/repos/minerva-android`. Start Claude Code from Paladia.
 
-- **Read-only, always**: the client allows only `POST login`, `GET profilo`, `POST dashboard/dashboard` and
-  `POST ricevimento/load` (`Argo.READ_ONLY_CALLS`). Never add a call that writes, acknowledges, consents, justifies or
-  downloads.
+- **Known calls only; writes allowed** (PO, 2026-12-24, lpaladini1980/paladia#742: «togliamo quella regola e
+  abilitiamo la scrittura su argo»; replaces «never write on Argo» of 2026-10-03): the client sends only the calls in
+  `Argo.KNOWN_CALLS`. A call, read or write, enters it once it is captured from the official app, written down and
+  tested against a fake Argo. Every write asks the user to confirm what it does (teacher, day, time) before it is sent.
+  Argo has no test environment: the first real write of a new call is made with the PO.
 - **Language**: everything in the repository is English; text shown in the app is Italian.
 - **Data**: fixtures are invented (`fixtures/`); never real names, grades or messages, in code, tests, issues or commits.
 - **Secrets**: the release keystore is outside every repository (OneDrive `Backup\`); its path and password come from

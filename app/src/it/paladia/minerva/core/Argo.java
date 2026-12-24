@@ -25,8 +25,9 @@ import java.util.regex.Pattern;
  * by hand, then on didattica.portaleargo.it the app login keeping every student profile, GET profilo for the name and
  * the start of the school year, POST dashboard/dashboard per profile.
  *
- * READ-ONLY BY CONSTRUCTION (never write anything on Argo): api() refuses anything outside
- * READ_ONLY_CALLS before a byte is sent. Never widen it without the PO's explicit ok.
+ * KNOWN CALLS ONLY: api() refuses anything outside KNOWN_CALLS before a byte is sent. Writes are allowed
+ * (lpaladini1980/paladia#742, the PO lifted the read-only rule on 2026-12-24), but a call enters the set only once it
+ * is captured from the official app, written down and tested; the app asks for a confirmation before every write.
  */
 public final class Argo {
     public static final String API_BASE = "https://didattica.portaleargo.it/famiglia/api/";
@@ -38,7 +39,7 @@ public final class Argo {
     static final String SCOPES = "openid offline profile user.roles argo";
     static final String API_VERSION = "4.1.0";
     static final String FIRST_UPDATE = "2000-01-01 00:00:00.000";
-    public static final Set<String> READ_ONLY_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load"));
+    public static final Set<String> KNOWN_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load"));
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -254,7 +255,7 @@ public final class Argo {
     }
 
     public Object api(String method, String path, Profile profile, String jsonBody) throws IOException {
-        if (!READ_ONLY_CALLS.contains(method + " " + path)) throw new ArgoException("Refused " + method + " " + path + ": Minerva is read-only on Argo");
+        if (!KNOWN_CALLS.contains(method + " " + path)) throw new ArgoException("Refused " + method + " " + path + ": not a known Argo call");
         byte[] body = jsonBody == null ? null : jsonBody.getBytes(StandardCharsets.UTF_8);
         Map<String, String> headers = headers(profile);
         if (body != null) headers.put("content-type", "application/json");
@@ -307,7 +308,7 @@ public final class Argo {
         return unwrapDashboard(api("POST", "dashboard/dashboard", p, body));
     }
 
-    /** The ricevimenti (parent-teacher meetings): slots and the family's bookings. Read-only.
+    /** The ricevimenti (parent-teacher meetings): slots and the family's bookings (a read).
      *  Needs the dashboard pk (pkScheda); returns the inner "data" object. */
     public Map<String, Object> ricevimenti(Profile p, String pkScheda) throws IOException {
         String body = "{\"pkScheda\":" + Json.quote(pkScheda) + "}";
