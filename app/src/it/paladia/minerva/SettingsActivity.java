@@ -4,26 +4,22 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
-import android.util.TypedValue;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import it.paladia.minerva.ui.Ui;
+import it.paladia.minerva.ui.Ui.Type;
+
 /** Settings, filled once: the Argo credentials, as in the DidUp app. */
 public class SettingsActivity extends Activity {
+    private Ui ui;
     private EditText school, username, password;
 
-    private int dp(float v) {
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
-    }
-
     private EditText field(LinearLayout parent, String label, String value, int type) {
-        TextView l = new TextView(this);
-        l.setText(label);
-        l.setTextSize(13);
-        l.setPadding(0, dp(12), 0, 0);
+        TextView l = ui.text(label, Type.DETAIL, ui.theme.palette.onSurfaceVariant);
+        l.setPadding(0, ui.dp(Ui.S4), 0, 0);
         parent.addView(l);
         EditText e = new EditText(this);
         e.setSingleLine(true);  // before setInputType: setSingleLine() replaces the password mask
@@ -32,6 +28,8 @@ public class SettingsActivity extends Activity {
             e.setTransformationMethod(PasswordTransformationMethod.getInstance());
         }
         e.setText(value);
+        e.setTextColor(ui.theme.palette.onSurface);
+        e.setMinHeight(ui.dp(Ui.TARGET));
         parent.addView(e);
         return e;
     }
@@ -39,23 +37,23 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ui = new Ui(this);
         Settings s = Settings.load(this);
         ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
+        scroll.setBackgroundColor(ui.theme.palette.surface);
+        Ui.padBySystemBars(scroll);
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(20), dp(16), dp(20), dp(24));
+        form.setPadding(ui.dp(Ui.S5), ui.dp(Ui.S4), ui.dp(Ui.S5), ui.dp(Ui.S6));
         scroll.addView(form);
 
-        TextView title = new TextView(this);
-        title.setText("Impostazioni di Minerva");
-        title.setTextSize(22);
+        TextView title = ui.text("Collega Minerva a DidUp", Type.SCREEN, ui.theme.palette.onSurface);
+        title.setAccessibilityHeading(true);
         form.addView(title);
-        TextView note = new TextView(this);
-        note.setText("Le stesse credenziali dell'app DidUp Famiglia. La password resta cifrata su questo telefono. "
-                + "Minerva legge soltanto: non firma comunicazioni, non giustifica assenze, non scarica allegati.");
-        note.setTextSize(13);
-        note.setPadding(0, dp(8), 0, 0);
+        TextView note = ui.text("Le stesse credenziali dell'app DidUp Famiglia. La password resta cifrata su questo telefono.\n"
+                + "Minerva può firmare le prese visione e prenotare o annullare i colloqui, sempre dopo la tua conferma.",
+                Type.BODY, ui.theme.palette.onSurfaceVariant);
+        note.setPadding(0, ui.dp(Ui.S2), 0, 0);
         form.addView(note);
 
         int text = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
@@ -64,15 +62,15 @@ public class SettingsActivity extends Activity {
         username = field(form, "Utente", s.username, text);
         password = field(form, "Password", s.password, secret);
 
-        Button save = new Button(this);
-        save.setText("Salva");
-        save.setOnClickListener(v -> {
+        TextView save = ui.filled("Salva", ui.theme.accent(0), Ui.TARGET, v -> {
             read().save(this);
             finish();
         });
-        form.addView(save);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ui.dp(Ui.S6);
+        form.addView(save, lp);
         setContentView(scroll);
-        MainActivity.darkStatusIcons(this);
+        ui.systemBarIcons(this);
     }
 
     private Settings read() {
