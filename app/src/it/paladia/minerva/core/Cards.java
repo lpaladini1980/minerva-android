@@ -266,15 +266,13 @@ public final class Cards {
         return new ArrayList<>(days.values());
     }
 
-    /** «Voti»: the grades of the last 30 days, newest first; the subject averages cover the whole school year. */
+    /** «Voti»: every grade of the school year, newest first, and the subject averages over the same grades (PO, #754). */
     public static Grades grades(Map<String, Object> dashboard, LocalDate today) {
         List<Row> rows = new ArrayList<>();
-        for (Report.Item i : Report.build(dashboard, "grades", new Report.Range(today.minusDays(30), today), today)) rows.add(0, gradeRow(i));
-        List<Row> year = new ArrayList<>();
-        for (Report.Item i : Report.build(dashboard, "grades", new Report.Range(schoolYearStart(today), today), today)) year.add(0, gradeRow(i));
+        for (Report.Item i : Report.build(dashboard, "grades", new Report.Range(schoolYearStart(today), today), today)) rows.add(0, gradeRow(i));
         Object average = dashboard.get("mediaGenerale");
-        String text = average instanceof Double && !year.isEmpty() ? String.format(java.util.Locale.ITALIAN, "%.2f", (Double) average) : "";
-        return new Grades(text, rows, subjectAverages(year));
+        String text = average instanceof Double && !rows.isEmpty() ? String.format(java.util.Locale.ITALIAN, "%.2f", (Double) average) : "";
+        return new Grades(text, rows, subjectAverages(rows));
     }
 
     /** 1 September of the current school year (lpaladini1980/paladia#754: a subject's mean counts every grade of the year). */
@@ -305,10 +303,10 @@ public final class Cards {
         return result;
     }
 
-    /** «Voti», second tab: the notes first, then the absences, late entries and early exits of the last 30 days. */
+    /** «Voti», second tab: the notes first, then the absences, late entries and early exits of the school year. */
     public static List<Row> absences(Map<String, Object> dashboard, LocalDate today) {
         List<Row> rows = new ArrayList<>();
-        Report.Range month = new Report.Range(today.minusDays(29), today);
+        Report.Range month = new Report.Range(schoolYearStart(today), today);  // the whole school year (PO, #754)
         for (Report.Item i : Report.build(dashboard, "absences", month, today)) rows.add(0, absenceRow(i));
         for (Report.Item i : Report.build(dashboard, "notes", month, today)) rows.add(0, new Row(day(i.day), NOTE, i.text, teacherName(i.subject), true));
         return rows;

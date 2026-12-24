@@ -480,7 +480,7 @@ public final class TestMain {
         equal("8,5", grades.subjects.get(1).average, "mean of two grades");
         equal(2, grades.subjects.get(1).count, "count of grades");
         Cards.Grades later = Cards.grades(Argo.unwrapDashboard(Json.parse(fixture("dashboard.json"))), LocalDate.of(2026, 12, 20));
-        equal(0, later.rows.size(), "the list shows the last 30 days only");
+        equal(3, later.rows.size(), "the list shows every grade of the school year (#754)");
         equal("8,5", later.subjects.get(1).average, "the mean still counts every grade of the school year (#754)");
         equal(LocalDate.of(2026, 9, 1), Cards.schoolYearStart(LocalDate.of(2027, 2, 1)), "school year starts on 1 September");
         List<Cards.Row> primary = new java.util.ArrayList<>();
