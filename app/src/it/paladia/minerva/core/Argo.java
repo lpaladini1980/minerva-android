@@ -25,8 +25,9 @@ import java.util.regex.Pattern;
  * by hand, then on didattica.portaleargo.it the app login keeping every student profile, GET profilo for the name and
  * the start of the school year, POST dashboard/dashboard per profile.
  *
- * READ-ONLY BY CONSTRUCTION (never write anything on Argo): api() refuses anything outside
- * READ_ONLY_CALLS before a byte is sent. Never widen it without the PO's explicit ok.
+ * KNOWN CALLS ONLY: api() refuses anything outside KNOWN_CALLS before a byte is sent. Writes are allowed
+ * (lpaladini1980/paladia#742, the PO lifted the read-only rule on 2026-12-24), but a call enters the set only once it
+ * is captured from the official app, written down and tested; the app asks for a confirmation before every write.
  */
 public final class Argo {
     public static final String API_BASE = "https://didattica.portaleargo.it/famiglia/api/";
@@ -38,7 +39,8 @@ public final class Argo {
     static final String SCOPES = "openid offline profile user.roles argo";
     static final String API_VERSION = "4.1.0";
     static final String FIRST_UPDATE = "2000-01-01 00:00:00.000";
-    public static final Set<String> READ_ONLY_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load"));
+    public static final Set<String> KNOWN_CALLS = new HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard", "POST ricevimento/load",
+            "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione"));
 
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -83,6 +85,7 @@ public final class Argo {
     private final String password;
     private final Http.Transport http;
     String accessToken;
+    private List<Profile> profiles = new ArrayList<>();   // of the last login, for sameProfile()
 
     public Argo(String school, String username, String password, Http.Transport http) {
         this.school = school;
@@ -158,6 +161,7 @@ public final class Argo {
         exchangeCode(code, verifier);
         List<Profile> profiles = appLogin();
         for (Profile p : profiles) loadStudent(p);
+        this.profiles = profiles;
         return profiles;
     }
 
@@ -254,7 +258,7 @@ public final class Argo {
     }
 
     public Object api(String method, String path, Profile profile, String jsonBody) throws IOException {
-        if (!READ_ONLY_CALLS.contains(method + " " + path)) throw new ArgoException("Refused " + method + " " + path + ": Minerva is read-only on Argo");
+        if (!KNOWN_CALLS.contains(method + " " + path)) throw new ArgoException("Refused " + method + " " + path + ": not a known Argo call");
         byte[] body = jsonBody == null ? null : jsonBody.getBytes(StandardCharsets.UTF_8);
         Map<String, String> headers = headers(profile);
         if (body != null) headers.put("content-type", "application/json");
@@ -307,11 +311,40 @@ public final class Argo {
         return unwrapDashboard(api("POST", "dashboard/dashboard", p, body));
     }
 
-    /** The ricevimenti (parent-teacher meetings): slots and the family's bookings. Read-only.
+    /** The ricevimenti (parent-teacher meetings): slots and the family's bookings (a read).
      *  Needs the dashboard pk (pkScheda); returns the inner "data" object. */
     public Map<String, Object> ricevimenti(Profile p, String pkScheda) throws IOException {
         String body = "{\"pkScheda\":" + Json.quote(pkScheda) + "}";
         return Json.obj(Json.obj(api("POST", "ricevimento/load", p, body)), "data");
+    }
+
+    /** Books a ricevimento slot (a write, lpaladini1980/paladia#743): the slot's pk and the parent's pk, phone and email
+     *  as ricevimento/load gives them in genitoreOAlunno, the body DidUp sends. Throws when Argo says no. */
+    public void book(Profile p, String pkDisponibilita, Map<String, Object> parent) throws IOException {
+        String body = "{\"pkDisponibilita\":" + Json.quote(pkDisponibilita) + ",\"pkMittente\":" + Json.quote(Json.str(parent, "pk"))
+                + ",\"telefono\":" + Json.quote(Json.str(parent, "telefono")) + ",\"email\":" + Json.quote(Json.str(parent, "desEMail")) + "}";
+        written("Prenotazione", api("POST", "ricevimento/aggiungi", p, body));
+    }
+
+    /** Cancels a booked ricevimento (a write, lpaladini1980/paladia#743) by the booking's pk. Throws when Argo says no. */
+    public void cancel(Profile p, String pkPrenotazione) throws IOException {
+        written("Annullamento", api("POST", "ricevimento/eliminaprenotazione", p, "{\"pkPrenotazione\":" + Json.quote(pkPrenotazione) + "}"));
+    }
+
+    /** After a fresh login, the profile of the same child as `old` (same school code and name); throws when gone. */
+    public Profile sameProfile(Profile old) throws ArgoException {
+        for (Profile p : profiles) if (p.codMin.equals(old.codMin) && p.displayName().equals(old.displayName())) return p;
+        throw new ArgoException("Profilo di " + old.displayName() + " non trovato dopo il login");
+    }
+
+    /** A write answers {success, data: {success, message, value}}: both must be true, else Argo's message is the error. */
+    static void written(String what, Object answer) throws ArgoException {
+        Map<String, Object> m = Json.obj(answer);
+        Map<String, Object> d = Json.obj(m, "data");
+        if (Boolean.TRUE.equals(m.get("success")) && !Boolean.FALSE.equals(d.get("success"))) return;
+        String msg = Json.str(d, "message");
+        if (msg.isEmpty()) msg = Json.str(m, "message");
+        throw new ArgoException(what + " non riuscita" + (msg.isEmpty() ? "" : ": " + msg));
     }
 
     /** Argo wraps the dashboard as {"data": {"dati": [{...}]}}. */

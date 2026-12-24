@@ -1,8 +1,8 @@
 # Minerva for Android
 
-An unofficial, **read-only** Android app for **Argo DidUp Famiglia**, the Italian school register: one dashboard per child of a parent account (homework for the next school day, tests and oral exams, the rest of the week, grades, notices to sign in the DidUp app, absences and notes).
+An unofficial Android app for **Argo DidUp Famiglia**, the Italian school register: one dashboard per child of a parent account (homework for the next school day, tests and oral exams, the rest of the week, grades, notices to sign in the DidUp app, absences and notes).
 
-- **Read-only by construction**: the client allows only `POST login`, `GET profilo` and `POST dashboard/dashboard` (`Argo.READ_ONLY_CALLS`); everything else is refused before it is sent. The app never acknowledges notices, gives consents, justifies absences or downloads attachments.
+- **Known calls only**: the client sends only the calls in `Argo.KNOWN_CALLS` (today `POST login`, `GET profilo`, `POST dashboard/dashboard`, `POST ricevimento/load`); everything else is refused before it is sent. Writes (bookings, acknowledgements) are allowed since 2026-12-24 and are added one by one, each with a test and a confirmation in the app.
 - **No server, no data collected**: the app talks only to Argo over HTTPS. Credentials are stored on the phone, the password encrypted with an AES-GCM key in the Android Keystore; school data stays in memory.
 - **No AI**: it shows the register, nothing else.
 
@@ -40,7 +40,7 @@ bash build-apk.sh --project app --name Minerva --release  # use the release key
 |---|---|
 | `app/src/.../core/` | Plain Java: `Json`, `Http` (no redirects followed), `Argo` (OAuth2 PKCE, app login keeping every child's profile, dashboard), `Report`, `Cards` (Italian cards) |
 | `app/src/.../MainActivity.java`, `SettingsActivity.java`, `Settings.java` | Dashboards with swipe and pull to refresh; settings with Keystore encryption |
-| `app/test/.../TestMain.java` | Core tests (JSON, report against `fixtures/expected_report.json`, read-only allowlist, full login against a fake Argo, cards) |
+| `app/test/.../TestMain.java` | Core tests (JSON, report against `fixtures/expected_report.json`, known-calls allowlist, full login against a fake Argo, cards) |
 | `fixtures/` | Invented data only (students «Alice» and «Bianca Maria Rossi») |
 
 ## Credits
