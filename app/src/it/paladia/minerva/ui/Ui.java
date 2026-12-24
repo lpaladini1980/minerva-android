@@ -26,7 +26,8 @@ import it.paladia.minerva.core.Colors;
 public final class Ui {
     /** M3 type scale: size and line height in sp, weight 100-900. */
     public enum Type {
-        SCREEN(24, 32, 400), CARD_TITLE(22, 28, 500), ROW_TITLE(16, 24, 700), BODY(16, 24, 400), DETAIL(14, 20, 400), LABEL(14, 20, 500);
+        HERO(32, 40, 500), SCREEN(24, 32, 400), CARD_TITLE(22, 28, 500), ROW_TITLE(16, 24, 700), BODY(16, 24, 400),
+        DETAIL(14, 20, 400), LABEL(14, 20, 500), NAV(12, 16, 500), GRADE(28, 36, 500);
 
         final int size, line, weight;
 
@@ -38,9 +39,9 @@ public final class Ui {
     }
 
     // spacing, dp (4 dp grid)
-    public static final int S1 = 4, S2 = 8, S3 = 12, S4 = 16, S5 = 20, S6 = 24;
+    public static final int S1 = 4, S2 = 8, S3 = 12, S4 = 16, S5 = 20, S6 = 24, S8 = 32;
     // shape, dp
-    public static final int R_CARD = 28, R_ROW = 12;
+    public static final int R_CARD = 28, R_GROUP_OUTER = 20, R_GROUP_INNER = 4, R_TILE = 16;
     public static final int TARGET = 48;
 
     private final Context context;
@@ -102,6 +103,13 @@ public final class Ui {
         return button(label, 0, a.accent, TARGET, click);
     }
 
+    /** A choice among a few (child, tab, filter): filled in the child's colour when selected, the text colour otherwise. */
+    public TextView pill(String label, boolean selected, Colors.Accent a, int idleText, View.OnClickListener click) {
+        TextView t = button(label, selected ? a.accent : 0, selected ? a.onAccent : idleText, TARGET, click);
+        t.setSelected(selected);
+        return t;
+    }
+
     /** Undo or cancel something already done. */
     public TextView danger(String label, View.OnClickListener click) {
         return button(label, theme.palette.errorContainer, theme.palette.onErrorContainer, TARGET, click);
@@ -152,7 +160,13 @@ public final class Ui {
         return states;
     }
 
-    private RippleDrawable ripple(int fill, float radiusDp) {
+    /** A shape that shows a ripple when pressed (a row that can be tapped). */
+    public RippleDrawable pressable(GradientDrawable shape) {
+        int pressed = (theme.palette.onSurface & 0x00FFFFFF) | 0x1A000000;
+        return new RippleDrawable(ColorStateList.valueOf(pressed), shape, shape);
+    }
+
+    public RippleDrawable ripple(int fill, float radiusDp) {
         int pressed = (theme.palette.onSurface & 0x00FFFFFF) | 0x1A000000;
         return new RippleDrawable(ColorStateList.valueOf(pressed), fill == 0 ? null : rounded(fill, radiusDp), rounded(0xFFFFFFFF, radiusDp));
     }
@@ -164,6 +178,18 @@ public final class Ui {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+    }
+
+    /** Edge to edge with a coloured top band and bottom bar: the band takes the status bar height, the bar the navigation bar. */
+    public static void padBySystemBars(View root, View top, View bottom) {
+        int topL = top.getPaddingLeft(), topT = top.getPaddingTop(), topR = top.getPaddingRight(), topB = top.getPaddingBottom();
+        int botL = bottom.getPaddingLeft(), botT = bottom.getPaddingTop(), botR = bottom.getPaddingRight(), botB = bottom.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            top.setPadding(topL + i.left, topT + i.top, topR + i.right, topB);
+            bottom.setPadding(botL + i.left, botT, botR + i.right, botB + i.bottom);
             return WindowInsets.CONSUMED;
         });
     }
