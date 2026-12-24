@@ -31,7 +31,7 @@ $sources = @(Get-ChildItem "$here\src" -Recurse -Filter *.java | ForEach-Object 
 if ($LASTEXITCODE) { throw 'javac fallito' }
 
 $classes = @(Get-ChildItem "$out\classes" -Recurse -Filter *.class | ForEach-Object FullName)
-& "$bt\d8.bat" --lib $androidJar --min-api 30 --output "$out\dex" @classes
+& "$bt\d8.bat" --lib $androidJar --min-api 31 --output "$out\dex" @classes
 if ($LASTEXITCODE) { throw 'd8 fallito' }
 
 $resources = @()
@@ -41,7 +41,7 @@ if (Test-Path "$here\res") {
     $resources = @("$out\res.zip")
 }
 & "$bt\aapt2.exe" link --manifest "$here\AndroidManifest.xml" -I $androidJar `
-    --min-sdk-version 30 --target-sdk-version 36 -o "$out\unsigned.apk" @resources
+    --min-sdk-version 31 --target-sdk-version 36 -o "$out\unsigned.apk" @resources
 if ($LASTEXITCODE) { throw 'aapt2 link fallito' }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem

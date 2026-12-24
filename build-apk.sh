@@ -66,14 +66,14 @@ mapfile -d '' -t sources < <(find "$project/src" -type f -name '*.java' -print0)
 ((${#sources[@]})) || fail "No Java sources found"
 javac -encoding UTF-8 --release 11 -classpath "$android_jar" -d "$work/classes" "${sources[@]}"
 mapfile -d '' -t classes < <(find "$work/classes" -type f -name '*.class' -print0)
-"$bt/d8" --lib "$android_jar" --min-api 30 --output "$work/dex" "${classes[@]}"
+"$bt/d8" --lib "$android_jar" --min-api 31 --output "$work/dex" "${classes[@]}"
 resources=()
 if [[ -d "$project/res" ]]; then
   "$bt/aapt2" compile --dir "$project/res" -o "$work/res.zip"
   resources=("$work/res.zip")
 fi
 "$bt/aapt2" link --manifest "$project/AndroidManifest.xml" -I "$android_jar" \
-  --min-sdk-version 30 --target-sdk-version 36 -o "$work/unsigned.apk" "${resources[@]}"
+  --min-sdk-version 31 --target-sdk-version 36 -o "$work/unsigned.apk" "${resources[@]}"
 # Store every generated DEX file, including multidex output, in the APK root.
 (cd -- "$work/dex" && zip -q -0 "$work/unsigned.apk" ./*.dex)
 "$bt/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"
