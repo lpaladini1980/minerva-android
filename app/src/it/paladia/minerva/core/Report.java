@@ -178,8 +178,9 @@ public final class Report {
             String kind = code.equals("A") ? "absence" : code.equals("I") ? "late entry" : code.equals("U") ? "early exit" : "event";
             List<String> details = new ArrayList<>();
             if (truthy(e.get("descrizione"))) details.add(e.get("descrizione").toString());
-            if (flag(e.get("daGiustificare"))) details.add("to justify");
-            else if (flag(e.get("giustificata"))) details.add("justified");
+            // a justified absence keeps daGiustificare true in Argo, so giustificata wins (lpaladini1980/paladia#753)
+            if (flag(e.get("giustificata"))) details.add("justified");
+            else if (flag(e.get("daGiustificare"))) details.add("to justify");
             if (truthy(e.get("nota"))) details.add(e.get("nota").toString());
             items.add(new Item(day.toString(), "absences", kind, String.join("; ", details)));
         }

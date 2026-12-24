@@ -234,7 +234,7 @@ public final class TestMain {
         equal("Uscita didattica al museo - Dirigente", sign.main, "to sign text");
         equal("entro sab 10/10 · presa visione · adesione", sign.detail, "to sign tags");
         check(sign.alert, "to sign is an alert");
-        equal(2, today.attention.size(), "absence to justify and note, read-only");
+        equal(2, today.attention.size(), "absence to justify and note, read-only; a justified one stays out even with daGiustificare (#753)");
         equal(Cards.NOTE, today.attention.get(0).label, "note first");
         equal("Interrogazione di storia|Leggere il capitolo 3", joined(today.tomorrow), "tomorrow: tests first, then homework");
         equal("Interrogazione · 09:00-10:00", today.tomorrow.get(0).chip, "test chip with its hours");

@@ -35,7 +35,7 @@
         ],
         "appello": [
           {"data": "2026-09-29", "codEvento": "A", "descrizione": "Assenza", "giustificata": "N", "daGiustificare": true, "nota": null, "docente": "(Prof. VERDI LUCA)"},
-          {"data": "2026-09-22", "codEvento": "I", "descrizione": "Ingresso alle 09:00", "giustificata": "S", "daGiustificare": false, "nota": "Visita medica", "docente": ""}
+          {"data": "2026-09-22", "codEvento": "I", "descrizione": "Ingresso alle 09:00", "giustificata": "S", "daGiustificare": true, "nota": "Visita medica", "docente": ""}
         ],
         "noteDisciplinari": [
           {"data": "2026-09-30", "docente": "(Prof.ssa GIALLI SARA)", "descrizione": "Disturba durante la lezione"}
