@@ -35,7 +35,7 @@ public final class Cards {
         public final String empty;   // shown when there are no rows
         public final List<Row> rows = new ArrayList<>();
 
-        Card(String title, String empty) {
+        public Card(String title, String empty) {
             this.title = title;
             this.empty = empty;
         }
@@ -151,6 +151,7 @@ public final class Cards {
         if (ricevimenti == null) return card;
         for (Object o : Json.list(ricevimenti, "prenotazioni")) {
             Map<String, Object> pren = Json.obj(o);
+            if (cancelled(pren)) continue;
             Map<String, Object> disp = Json.obj(pren, "disponibilita");
             Map<String, Object> doc = Json.obj(pren, "docente");
             String date = Json.str(disp, "datDisponibilita");
@@ -171,6 +172,121 @@ public final class Cards {
             card.rows.add(new Row(day(date), teacher, "Colloquio", detail, false));
         }
         return card;
+    }
+
+    /** A ricevimento: a booked one (pk = the booking's pk) or a free slot (pk = the slot's pk). */
+    public static final class Meeting {
+        public final String pk, date, teacher, time, place;
+        public final int taken, max;
+
+        Meeting(String pk, String date, String teacher, String time, String place, int taken, int max) {
+            this.pk = pk;
+            this.date = date;
+            this.teacher = teacher;
+            this.time = time;
+            this.place = place;
+            this.taken = taken;
+            this.max = max;
+        }
+
+        /** "gio 7/1 · Anna Rossi · 10:00-11:00 · Sede": what the confirmation names. */
+        public String describe() {
+            StringBuilder b = new StringBuilder(date.length() >= 10 ? day(date.substring(0, 10)) : date);
+            for (String part : new String[]{teacher, time, place}) if (!part.isEmpty()) b.append(" · ").append(part);
+            return b.toString();
+        }
+    }
+
+    /** The family's bookings from today on, by date, each with its booking pk (to cancel it). */
+    public static List<Meeting> bookings(Map<String, Object> ricevimenti, LocalDate today) {
+        List<Meeting> out = new ArrayList<>();
+        if (ricevimenti == null) return out;
+        for (Object o : Json.list(ricevimenti, "prenotazioni")) {
+            Map<String, Object> pren = Json.obj(o);
+            Map<String, Object> disp = Json.obj(pren, "disponibilita");
+            String date = Json.str(disp, "datDisponibilita");
+            if (date.isEmpty()) date = Json.str(pren, "datEvento");
+            String pk = Json.str(Json.obj(pren, "prenotazione"), "pk");
+            if (pk.isEmpty() || cancelled(pren) || before(date, today)) continue;
+            out.add(new Meeting(pk, date, teacherOf(Json.obj(pren, "docente")), timeOf(disp), Json.str(disp, "desLuogoRicevimento"), 0, 0));
+        }
+        out.sort((a, b) -> a.date.compareTo(b.date));
+        return out;
+    }
+
+    /** The slots the family can book now: active, from today on, with a free place, whose booking window is open,
+     *  and not already booked by the family. By date, then teacher. */
+    public static List<Meeting> freeSlots(Map<String, Object> ricevimenti, LocalDate today) {
+        List<Meeting> out = new ArrayList<>();
+        if (ricevimenti == null) return out;
+        java.util.Set<String> mine = new java.util.HashSet<>();
+        for (Object o : Json.list(ricevimenti, "prenotazioni"))
+            if (!cancelled(Json.obj(o))) mine.add(Json.str(Json.obj(Json.obj(o), "disponibilita"), "pk"));
+        Map<String, Object> byDay = Json.obj(ricevimenti, "disponibilita");
+        for (Object day : byDay.values()) {
+            for (Object o : Json.list(day)) {
+                Map<String, Object> s = Json.obj(o);
+                String pk = Json.str(s, "pk"), date = Json.str(s, "datDisponibilita");
+                int taken = number(s.get("numPrenotazioni")), max = number(s.get("numMax"));
+                if (pk.isEmpty() || mine.contains(pk) || before(date, today) || !"S".equals(Json.str(s, "flgAttivo"))) continue;
+                if (max > 0 && taken >= max) continue;
+                if (after(Json.str(s, "datInizioPrenotazione"), today) || before(Json.str(s, "datScadenza"), today)) continue;
+                out.add(new Meeting(pk, date, teacherOf(Json.obj(s, "docente")), timeOf(s), Json.str(s, "desLuogoRicevimento"), taken, max));
+            }
+        }
+        out.sort((a, b) -> a.date.equals(b.date) ? a.teacher.compareTo(b.teacher) : a.date.compareTo(b.date));
+        return out;
+    }
+
+    /** The parent who books: the first of genitoreOAlunno, or null when Argo gave none. */
+    public static Map<String, Object> parent(Map<String, Object> ricevimenti) {
+        if (ricevimenti == null) return null;
+        List<Object> people = Json.list(ricevimenti, "genitoreOAlunno");
+        return people.isEmpty() ? null : Json.obj(people.get(0));
+    }
+
+    /** A booking Argo lists as deleted ("operazione": "D"); "I" is a live one. */
+    private static boolean cancelled(Map<String, Object> pren) {
+        return "D".equals(Json.str(pren, "operazione"));
+    }
+
+    private static String teacherOf(Map<String, Object> doc) {
+        return titleWords(Json.str(doc, "desNome") + " " + Json.str(doc, "desCognome"));
+    }
+
+    private static String timeOf(Map<String, Object> m) {
+        String start = oneOf(m, "oraInizio", "ora_Inizio");
+        String end = oneOf(m, "oraFine", "ora_Fine");
+        return start.isEmpty() ? "" : start + (end.isEmpty() ? "" : "-" + end);
+    }
+
+    private static int number(Object o) {
+        if (o instanceof Number) return ((Number) o).intValue();
+        try {
+            return o == null ? 0 : Integer.parseInt(o.toString().trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** An ISO date (first 10 characters) before `today`; false when it cannot be read. */
+    private static boolean before(String date, LocalDate today) {
+        LocalDate d = iso(date);
+        return d != null && d.isBefore(today);
+    }
+
+    private static boolean after(String date, LocalDate today) {
+        LocalDate d = iso(date);
+        return d != null && d.isAfter(today);
+    }
+
+    private static LocalDate iso(String date) {
+        if (date == null || date.length() < 10) return null;
+        try {
+            return LocalDate.parse(date.substring(0, 10));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Each word capitalised: "ROSSI ANNA" or "rossi anna" -> "Rossi Anna". */

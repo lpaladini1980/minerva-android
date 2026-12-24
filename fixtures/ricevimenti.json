@@ -3,6 +3,9 @@
   "value": 0,
   "data": {
     "tipoAccesso": "F",
+    "genitoreOAlunno": [
+      {"pk": "G1", "nominativo": "Genitore Esempio", "telefono": "0000000000", "desEMail": "parent@example.org"}
+    ],
     "disponibilita": {
       "2026-10-14": [
         {
@@ -15,6 +18,32 @@
           "numMax": 15,
           "numPrenotazioni": 11,
           "docente": {"pk": "D1", "desNome": "Anna", "desCognome": "Rossi"}
+        }
+      ],
+      "2026-10-15": [
+        {
+          "pk": "SLOT2",
+          "flgAttivo": "S",
+          "datDisponibilita": "2026-10-15",
+          "datInizioPrenotazione": "2026-10-01",
+          "datScadenza": "2026-10-14",
+          "oraInizio": "10:00",
+          "oraFine": "11:00",
+          "desLuogoRicevimento": "Succursale",
+          "numMax": 6,
+          "numPrenotazioni": 2,
+          "docente": {"pk": "D2", "desNome": "LUCA", "desCognome": "BIANCHI"}
+        },
+        {
+          "pk": "SLOT3",
+          "flgAttivo": "S",
+          "datDisponibilita": "2026-10-15",
+          "oraInizio": "12:00",
+          "oraFine": "13:00",
+          "desLuogoRicevimento": "Sede",
+          "numMax": 6,
+          "numPrenotazioni": 6,
+          "docente": {"pk": "D3", "desNome": "Carla", "desCognome": "Verdi"}
         }
       ]
     },
