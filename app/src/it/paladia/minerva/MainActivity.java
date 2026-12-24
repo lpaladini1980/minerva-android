@@ -124,6 +124,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Settings s = Settings.load(this);
+        Cards.yearStartMonth = s.yearStartMonth;
+        Cards.yearStartDay = s.yearStartDay;
         if (!s.complete()) {
             startActivity(new Intent(this, SettingsActivity.class));
             return;
@@ -309,7 +311,7 @@ public class MainActivity extends Activity {
         if (Data.absencesTab) {
             List<Cards.Row> rows = Cards.absences(dash, today);
             if (rows.isEmpty()) {
-                content.addView(parts.muted("Nessuna assenza e nessuna nota negli ultimi 30 giorni."));
+                content.addView(parts.muted("Nessuna assenza e nessuna nota da inizio anno scolastico."));
                 return;
             }
             LinearLayout box = parts.card(null, a);
@@ -319,7 +321,7 @@ public class MainActivity extends Activity {
         }
         Cards.Grades grades = Cards.grades(dash, today);
         if (grades.rows.isEmpty()) {
-            content.addView(parts.muted("Nessun voto negli ultimi 30 giorni."));
+            content.addView(parts.muted("Nessun voto da inizio anno scolastico."));
             return;
         }
         if (!grades.average.isEmpty()) content.addView(parts.muted("Media generale " + grades.average));
