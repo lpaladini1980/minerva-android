@@ -26,6 +26,8 @@ final class Settings {
     String school = "";
     String username = "";
     String password = "";
+    int yearStartMonth = 9;  // start of the school year shown in «Voti» (lpaladini1980/paladia#754)
+    int yearStartDay = 1;
 
     boolean complete() {
         return !school.isEmpty() && !username.isEmpty() && !password.isEmpty();
@@ -37,6 +39,8 @@ final class Settings {
         s.school = p.getString("school", "");
         s.username = p.getString("username", "");
         s.password = decrypt(p.getString("password", ""));
+        s.yearStartMonth = p.getInt("year_start_month", 9);
+        s.yearStartDay = p.getInt("year_start_day", 1);
         return s;
     }
 
@@ -45,6 +49,8 @@ final class Settings {
                 .putString("school", school.trim())
                 .putString("username", username.trim())
                 .putString("password", encrypt(password))
+                .putInt("year_start_month", yearStartMonth)
+                .putInt("year_start_day", yearStartDay)
                 .remove("paladia_url")  // left by version 0.1
                 .remove("token")
                 .apply();

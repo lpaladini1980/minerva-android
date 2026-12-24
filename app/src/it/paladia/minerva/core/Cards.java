@@ -275,9 +275,18 @@ public final class Cards {
         return new Grades(text, rows, subjectAverages(rows));
     }
 
-    /** 1 September of the current school year (lpaladini1980/paladia#754: a subject's mean counts every grade of the year). */
+    /** Start of the school year as month and day, from the settings (PO, lpaladini1980/paladia#754); 1 September by default. */
+    public static int yearStartMonth = 9, yearStartDay = 1;
+
+    /** The latest start of the school year on or before today. */
     static LocalDate schoolYearStart(LocalDate today) {
-        return LocalDate.of(today.getMonthValue() >= 9 ? today.getYear() : today.getYear() - 1, 9, 1);
+        LocalDate start = startIn(today.getYear());
+        return today.isBefore(start) ? startIn(today.getYear() - 1) : start;
+    }
+
+    private static LocalDate startIn(int year) {
+        java.time.YearMonth ym = java.time.YearMonth.of(year, yearStartMonth);
+        return ym.atDay(Math.min(yearStartDay, ym.lengthOfMonth()));
     }
 
     /** One entry per subject, in the order of its newest grade. Judgments are listed in the rows, never in the mean. */

@@ -483,6 +483,12 @@ public final class TestMain {
         equal(3, later.rows.size(), "the list shows every grade of the school year (#754)");
         equal("8,5", later.subjects.get(1).average, "the mean still counts every grade of the school year (#754)");
         equal(LocalDate.of(2026, 9, 1), Cards.schoolYearStart(LocalDate.of(2027, 2, 1)), "school year starts on 1 September");
+        Cards.yearStartMonth = 9;
+        Cards.yearStartDay = 15;
+        equal(LocalDate.of(2025, 9, 15), Cards.schoolYearStart(LocalDate.of(2026, 9, 10)), "before the set start: last year's start");
+        equal(LocalDate.of(2026, 9, 15), Cards.schoolYearStart(LocalDate.of(2026, 9, 15)), "on the set start: this year's");
+        Cards.yearStartMonth = 9;
+        Cards.yearStartDay = 1;
         List<Cards.Row> primary = new java.util.ArrayList<>();
         primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "ottimo", ""));
         primary.add(new Cards.Row("lun 5/10", "Italiano", "Voto", "Maestra Gialli Rita", false, "", "buono", ""));
