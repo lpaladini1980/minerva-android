@@ -3,6 +3,7 @@ package it.paladia.minerva.core;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -77,14 +78,31 @@ public final class Cards {
         }
     }
 
-    /** The grades of the last 30 days, newest first, and the general average ("7,25", or empty). */
+    /** The grades of one subject: «Matematica», its teachers, the mean ("7,4", or empty with judgments only), its count. */
+    public static final class SubjectAverage {
+        public final String subject;
+        public final String teacher;
+        public final String average;
+        public final int count;  // the grades that make the mean
+
+        SubjectAverage(String subject, String teacher, String average, int count) {
+            this.subject = subject;
+            this.teacher = teacher;
+            this.average = average;
+            this.count = count;
+        }
+    }
+
+    /** The grades of the last 30 days, newest first, the general average ("7,25", or empty) and a mean per subject. */
     public static final class Grades {
         public final String average;
         public final List<Row> rows;
+        public final List<SubjectAverage> subjects;
 
-        Grades(String average, List<Row> rows) {
+        Grades(String average, List<Row> rows, List<SubjectAverage> subjects) {
             this.average = average;
             this.rows = rows;
+            this.subjects = subjects;
         }
     }
 
@@ -254,7 +272,30 @@ public final class Cards {
         for (Report.Item i : Report.build(dashboard, "grades", new Report.Range(today.minusDays(30), today), today)) rows.add(0, gradeRow(i));
         Object average = dashboard.get("mediaGenerale");
         String text = average instanceof Double && !rows.isEmpty() ? String.format(java.util.Locale.ITALIAN, "%.2f", (Double) average) : "";
-        return new Grades(text, rows);
+        return new Grades(text, rows, subjectAverages(rows));
+    }
+
+    /** One entry per subject, in the order of its newest grade. Judgments are listed in the rows, never in the mean. */
+    static List<SubjectAverage> subjectAverages(List<Row> rows) {
+        Map<String, List<Row>> bySubject = new LinkedHashMap<>();
+        for (Row r : rows) bySubject.computeIfAbsent(r.label, k -> new ArrayList<>()).add(r);
+        List<SubjectAverage> result = new ArrayList<>();
+        for (Map.Entry<String, List<Row>> e : bySubject.entrySet()) {
+            double sum = 0;
+            int count = 0;
+            List<String> teachers = new ArrayList<>();
+            for (Row r : e.getValue()) {
+                Double mark = Marks.parse(r.value);
+                if (mark != null) {
+                    sum += mark;
+                    count++;
+                }
+                if (!r.detail.isEmpty() && !teachers.contains(r.detail)) teachers.add(r.detail);
+            }
+            String mean = count == 0 ? "" : String.format(java.util.Locale.ITALIAN, "%.1f", sum / count);
+            result.add(new SubjectAverage(e.getKey(), String.join(", ", teachers), mean, count));
+        }
+        return result;
     }
 
     /** «Voti», second tab: the notes first, then the absences, late entries and early exits of the last 30 days. */
