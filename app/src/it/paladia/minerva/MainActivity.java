@@ -325,7 +325,7 @@ public class MainActivity extends Activity {
     /** «Firma tutte (N)» under the card «Da firmare»: one confirmation, then every «presa visione» of this child. */
     private void addSignAll(LinearLayout box, Argo.Profile p) {
         Map<String, Object> dash = Data.dashboards.get(p.token);
-        List<String> unread = Cards.unread(dash);
+        List<Cards.Unread> unread = Cards.unread(dash);
         if (unread.isEmpty()) return;
         Object pk = dash.get("pk");
         String scheda = pk == null ? "" : pk.toString();
@@ -335,7 +335,10 @@ public class MainActivity extends Activity {
                 "Per " + p.displayName() + ". Le adesioni (gite, pagamenti, consensi) restano da confermare una per una in DidUp.",
                 "Firma tutte", () -> write(p, argo -> {
                     Argo.Profile fresh = argo.sameProfile(p);
-                    for (String message : unread) argo.acknowledge(fresh, scheda, message);
+                    for (Cards.Unread n : unread) {
+                        if (!n.attachment.isEmpty()) argo.downloadAttachment(fresh, scheda, n.attachment);
+                        argo.acknowledge(fresh, scheda, n.pk);
+                    }
                 }, unread.size() + " prese visione firmate.")));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(8), 0, 0);

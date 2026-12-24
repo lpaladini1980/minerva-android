@@ -149,6 +149,16 @@ public final class TestMain {
         equal("MSG1", Json.str(body, "prgMessaggio"), "acknowledge message");
         equal("S", Json.str(body, "presaVisione"), "acknowledge flag");
         equal("SCHEDA1", Json.str(body, "pkScheda"), "acknowledge scheda");
+
+        List<String> urls = new ArrayList<>();
+        Argo files = new Argo("s", "u", "p", (m, u, h, b) -> {
+            urls.add(m + " " + u);
+            String answer = u.endsWith("downloadallegatobacheca") ? "{\"success\":true,\"url\":\"https://files.example/a.pdf\"}" : "%PDF";
+            return new Http.Response(200, new LinkedHashMap<>(), answer.getBytes(StandardCharsets.UTF_8));
+        });
+        files.downloadAttachment(new Argo.Profile("t", "c", new LinkedHashMap<>()), "SCHEDA1", "ATT1");
+        equal(Arrays.asList("POST " + Argo.API_BASE + "famiglia/downloadallegatobacheca", "GET https://files.example/a.pdf"), urls,
+                "attachment: Argo's call, then the file");
     }
 
     /** Booking and cancelling send DidUp's bodies to the two write calls, and a refusal from Argo is an error. */
@@ -183,7 +193,7 @@ public final class TestMain {
 
     static void testKnownCalls() {
         equal(new java.util.HashSet<>(Arrays.asList("POST login", "GET profilo", "POST dashboard/dashboard",
-                "POST ricevimento/load", "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione")), Argo.KNOWN_CALLS,
+                "POST ricevimento/load", "POST ricevimento/aggiungi", "POST ricevimento/eliminaprenotazione", "POST famiglia/presavisioneadesione", "POST famiglia/downloadallegatobacheca")), Argo.KNOWN_CALLS,
                 "allowlist");
         List<String> sent = new ArrayList<>();
         Argo argo = new Argo("s", "u", "p", (m, u, h, b) -> {
@@ -217,7 +227,9 @@ public final class TestMain {
         List<Cards.Card> cards = Cards.build(d, LocalDate.of(2026, 10, 5));  // Monday
         equal(Arrays.asList("Per domani (mar 6/10)", "Verifiche e interrogazioni", "Compiti dei prossimi giorni", "Voti",
                 "Da firmare (1)", "Assenze e note"), titles(cards), "card titles");
-        equal(Arrays.asList("MSG1"), Cards.unread(d), "only the unread notice is signed");
+        equal(1, Cards.unread(d).size(), "only the unread notice is signed");
+        equal("MSG1", Cards.unread(d).get(0).pk, "unread notice pk");
+        equal("ATT1", Cards.unread(d).get(0).attachment, "its first attachment, downloaded before signing");
         Cards.Row tomorrow = cards.get(0).rows.get(0);
         equal("Italiano", tomorrow.label, "tomorrow subject");
         equal("Leggere il capitolo 3", tomorrow.main, "tomorrow task");
